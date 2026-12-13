@@ -37,10 +37,12 @@ type dEvent struct {
 	End       int    `json:"end"`
 	DateLabel string `json:"date_label"`
 	Title     string `json:"title"`
+	TitleKK   string `json:"title_kk"`
 	Text      string `json:"text"`
 	Kind      string `json:"kind"`
 	Subject   string `json:"subject"`
 	Place     string `json:"place"`
+	InENT100  bool   `json:"in_ent_100"`
 	Topics    []int  `json:"ent_topics"`
 }
 

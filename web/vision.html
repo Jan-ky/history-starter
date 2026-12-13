@@ -5,21 +5,22 @@
 <title>Видение · История: стартер</title>
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="vision.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
+<header><a href="/play.html" data-t="home">История: стартер</a><span><button class="btn small lang" id="lang">ҚАЗ</button> <span id="who"></span></span></header>
 
 <div id="stage">
   <canvas id="scene"></canvas>
   <div id="haze"></div>
 
-  <!-- Верхняя строка: где ты и сколько подсказок -->
+  <!-- Верхняя строка: где ты, подсказки, кнопки -->
   <div id="hud" hidden>
     <div class="hud-box">
       <b id="hud-title">Видение</b>
-      <span class="muted" id="hud-clues">Подсказки: 0</span>
+      <span class="muted" id="hud-clues"></span>
     </div>
     <div class="hud-actions">
-      <button class="btn small" id="open-notes">Дәптер</button>
-      <button class="btn small primary" id="open-guess" disabled>Где я?</button>
+      <button class="btn small" id="open-machine" title="T">⏳</button>
+      <button class="btn small" id="open-notes" data-t="notebook">Дәптер</button>
+      <button class="btn small primary" id="open-guess" data-t="whereAmI" disabled>Где я?</button>
     </div>
   </div>
 
@@ -38,11 +39,30 @@
   <!-- Дәптер: собранные подсказки -->
   <section id="notes" class="panel side" hidden>
     <div class="talk-head">
-      <b>Дәптер — что я узнал</b>
+      <b data-t="notebookTitle">Дәптер — что я узнал</b>
       <button class="close" id="notes-close" aria-label="Закрыть">×</button>
     </div>
     <ol id="notes-list"></ol>
-    <p class="muted" id="notes-empty">Пока пусто. Подойди к людям и спроси, что происходит.</p>
+    <p class="muted" id="notes-empty" data-t="notebookEmpty">Пока пусто.</p>
+  </section>
+
+  <!-- Машина времени: шкала всех событий истории Казахстана -->
+  <section id="machine" class="panel" hidden>
+    <div class="talk-head">
+      <b><span data-t="machine">Машина времени</span> · <span id="m-era"></span></b>
+      <button class="close" id="machine-close" aria-label="Закрыть">×</button>
+    </div>
+    <div class="eras" id="m-eras"></div>
+    <div class="m-row">
+      <button class="btn small" id="m-prev" aria-label="Назад">◀</button>
+      <input type="range" id="m-range" min="0" max="0" value="0">
+      <button class="btn small" id="m-next" aria-label="Вперёд">▶</button>
+    </div>
+    <p class="m-event"><b id="m-date"></b> <span id="m-title"></span><br><small class="muted" id="m-meta"></small></p>
+    <div class="m-row">
+      <button class="btn primary" id="m-go" data-t="travel">Перенестись</button>
+    </div>
+    <p class="muted m-score" id="m-score"></p>
   </section>
 
   <!-- Экраны поверх сцены: меню, вопрос «где я», итог -->

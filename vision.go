@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"regexp"
+	"sort"
 )
 
 var visionID = regexp.MustCompile(`^[a-z0-9_-]{1,40}$`)
@@ -129,4 +130,46 @@ func visionBest(w http.ResponseWriter, r *http.Request) {
 		out[id] = pts
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+// GET /api/vision/events — события истории Казахстана для шкалы «Машины времени»,
+// по порядку: сначала по start, потом по year. Набор данных не лежит в репозитории,
+// поэтому страница берёт события у сервера, а сервер читает data/events.json.
+func visionEvents(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet {
+		http.Error(w, "события берут методом GET", http.StatusMethodNotAllowed)
+		return
+	}
+	type out struct {
+		ID        string `json:"id"`
+		Year      *int   `json:"year"`
+		Start     int    `json:"start"`
+		End       int    `json:"end"`
+		DateLabel string `json:"date_label"`
+		Title     string `json:"title"`
+		TitleKK   string `json:"title_kk"`
+		Text      string `json:"text"`
+		Kind      string `json:"kind"`
+		Place     string `json:"place"`
+		InENT100  bool   `json:"in_ent_100"`
+		Topics    []int  `json:"ent_topics"`
+	}
+	list := make([]out, 0, len(dEvents))
+	for _, e := range dEvents {
+		list = append(list, out{e.ID, e.Year, e.Start, e.End, e.DateLabel, e.Title, e.TitleKK, e.Text, e.Kind, e.Place, e.InENT100, e.Topics})
+	}
+	year := func(o out) int {
+		if o.Year == nil {
+			return o.Start
+		}
+		return *o.Year
+	}
+	sort.SliceStable(list, func(i, j int) bool {
+		if list[i].Start != list[j].Start {
+			return list[i].Start < list[j].Start
+		}
+		return year(list[i]) < year(list[j])
+	})
+	w.Header().Set("Cache-Control", "max-age=300")
+	writeJSON(w, http.StatusOK, list)
 }

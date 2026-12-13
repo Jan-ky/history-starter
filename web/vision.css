@@ -52,3 +52,20 @@ kbd { border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4p
 .quiz-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .quiz-row .btn { text-align: center; padding: 10px 12px; }
 @media (max-width: 600px) { .quiz-row { grid-template-columns: 1fr; } }
+
+/* Видение 2.0: машина времени, язык */
+header > span { display: flex; align-items: center; gap: 10px; }
+.btn.lang { padding: 4px 10px; font-size: 14px; }
+.hud-actions .btn { white-space: nowrap; }
+#machine { left: 12px; right: 12px; bottom: 12px; max-width: 760px; margin: 0 auto; }
+.m-row { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.m-row input[type=range] { flex: 1; accent-color: var(--blue); }
+.m-row .btn.primary { flex: 1; }
+.m-event { margin: 6px 0; min-height: 3.2em; }
+.m-score { margin: 4px 0 0; font-size: 14px; }
+.eras { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; }
+.eras button { flex: none; border: 1.5px solid var(--line); background: #fff; border-radius: 999px; padding: 4px 10px; font-size: 14px; cursor: pointer; white-space: nowrap; }
+.eras button.on { border-color: var(--ink); background: var(--gold); font-weight: 700; }
+.opt-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.opt-row .btn { text-align: center; padding: 10px 12px; }
+.menu-split { display: grid; gap: 12px; }

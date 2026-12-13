@@ -347,6 +347,7 @@ func main() {
 	http.HandleFunc("/api/player", playerInfo)
 	http.HandleFunc("/api/vision/result", visionResult)
 	http.HandleFunc("/api/vision/best", visionBest)
+	http.HandleFunc("/api/vision/events", visionEvents)
 	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090
