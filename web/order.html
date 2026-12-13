@@ -1,28 +1,54 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-i18n-title="order.title">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Что было раньше? · Видение</title>
-<link rel="stylesheet" href="style.css?v=3">
-<header><a href="/">Видение</a><span id="who"></span></header>
+<link rel="stylesheet" href="style.css?v=4">
+<header>
+  <a href="/" data-i18n="brand">Видение</a>
+  <div class="head-right">
+    <button class="lang-btn" id="lang" type="button">ҚАЗ</button>
+    <span id="who"></span>
+  </div>
+</header>
 <main>
-  <span class="eyebrow">Разминка · 10 очков</span>
-  <h1>Что было раньше?</h1>
-  <p class="muted">Нажми на событие, которое случилось раньше.</p>
+  <div class="back-row"><a class="back-link" href="play.html" data-i18n="backModes">← Режимы</a></div>
+  <span class="eyebrow" data-i18n="order.eyebrow">Разминка · 10 очков</span>
+  <h1 data-i18n="order.h1">Что было раньше?</h1>
+  <p class="muted" data-i18n="order.lead">Нажми на событие, которое случилось раньше.</p>
   <div class="stack" id="cards"></div>
   <div class="result" id="result" hidden></div>
-  <p><button class="btn primary" id="next" hidden>Дальше</button></p>
+  <p><button class="btn primary" id="next" hidden data-i18n="order.next">Дальше</button></p>
 </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script>
   requireName();
   const cards = document.getElementById('cards');
   const result = document.getElementById('result');
   const next = document.getElementById('next');
   let question = null;
+  let lastRes = null;
+
+  function renderResult(res) {
+    result.textContent = '';
+    const verdict = document.createElement('p');
+    const mark = document.createElement('b');
+    mark.className = res.correct ? 'ok' : 'bad';
+    mark.textContent = res.correct ? t('order.ok', { pts: res.points }) : t('order.bad');
+    verdict.append(mark, t('order.totalPts', { total: res.total }));
+    result.append(verdict);
+    for (const key of ['a', 'b']) {
+      const line = document.createElement('p');
+      const date = document.createElement('b');
+      date.textContent = res[key].date;
+      line.append(date, ' — ' + res[key].title + '. ' + res[key].text);
+      result.append(line);
+    }
+  }
 
   async function ask() {
     question = await getJSON('/api/order/question');
+    lastRes = null;
     cards.textContent = '';
     result.hidden = true;
     next.hidden = true;
@@ -41,26 +67,18 @@
     const res = await postJSON('/api/order/answer', {
       player: playerName(), a: question.a.id, b: question.b.id, pick: picked.dataset.id,
     });
+    lastRes = res;
     picked.classList.add(res.correct ? 'right' : 'wrong');
 
     // После ответа сервер присылает даты: теперь их можно показать.
-    result.textContent = '';
-    const verdict = document.createElement('p');
-    const mark = document.createElement('b');
-    mark.className = res.correct ? 'ok' : 'bad';
-    mark.textContent = res.correct ? 'Верно, +' + res.points : 'Не угадал';
-    verdict.append(mark, ' · всего очков: ' + res.total);
-    result.append(verdict);
-    for (const key of ['a', 'b']) {
-      const line = document.createElement('p');
-      const date = document.createElement('b');
-      date.textContent = res[key].date;
-      line.append(date, ' — ' + res[key].title + '. ' + res[key].text);
-      result.append(line);
-    }
+    renderResult(res);
     result.hidden = false;
     next.hidden = false;
   }
+
+  initLang(() => {
+    if (lastRes) renderResult(lastRes);
+  });
 
   next.addEventListener('click', ask);
   ask();

@@ -100,3 +100,33 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
   box-shadow: inset 4px 0 0 var(--gold), var(--shadow);
 }
 .context p { margin: 6px 0; }
+
+/* Шапка: группа справа (переключатель языка и бейдж игрока) */
+.head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.lang-btn {
+  width: auto; padding: 6px 12px; border-radius: 999px; cursor: pointer;
+  background: var(--panel-2); border: 1px solid #4a3d7e; color: var(--gold-2);
+  font-size: 13px; font-weight: 800; letter-spacing: .04em; line-height: 1.2;
+  transition: background .15s, border-color .15s, transform .12s;
+}
+.lang-btn:hover { background: #2f2454; border-color: var(--gold); }
+.lang-btn:active { transform: scale(.96); }
+
+/* Навигация назад в режимах */
+.back-row { margin-bottom: 12px; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px;
+  border-radius: 999px; background: var(--panel); border: 1px solid var(--line);
+  color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 650;
+  transition: color .15s, border-color .15s, background .15s;
+}
+.back-link:hover { color: var(--ink); border-color: #4a3d7e; background: var(--panel-2); }
+
+/* Улучшенная адаптивность на телефонах */
+@media (max-width: 520px) {
+  header { padding: 10px 14px; }
+  header > a { font-size: 17px; }
+  main { padding: 18px 14px 56px; }
+  .context { padding: 14px 16px 14px 18px; font-size: 16px; }
+  td, th { padding: 10px 10px; font-size: 15px; }
+}

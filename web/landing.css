@@ -74,3 +74,10 @@ footer.wrap { padding-top: 24px; padding-bottom: 40px; border-top: 1px solid var
   .cta .btn { flex: 1 1 100%; }
   .phone { transform: none; width: min(260px, 80%); }
 }
+
+.land-head nav { gap: 14px; }
+.land-head .lang-btn { padding: 7px 13px; }
+@media (max-width: 760px) {
+  .land-head nav { gap: 8px; }
+  .land-head .btn.small { padding: 8px 14px; font-size: 14px; }
+}

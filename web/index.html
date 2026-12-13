@@ -1,17 +1,20 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-i18n-title="land.title">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Видение · история Казахстана к ЕНТ</title>
 <meta name="description" content="Проснись в прошлом Казахстана, расспроси людей и узнай эпоху по описанию — так, как спрашивает ЕНТ.">
-<link rel="stylesheet" href="style.css?v=3">
-<link rel="stylesheet" href="landing.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="landing.css?v=4">
 
 <header class="land-head">
-  <a href="/">Видение</a>
+  <a href="/" data-i18n="brand">Видение</a>
   <nav>
-    <a href="#how">Как это работает</a>
-    <a class="btn primary small" href="play.html">Играть</a>
+    <a href="#how" data-i18n="land.navHow">Как работает</a>
+    <a href="#modes" data-i18n="land.navModes">Режимы</a>
+    <a href="#team" data-i18n="land.navTeam">Команда</a>
+    <button class="lang-btn" id="lang" type="button">ҚАЗ</button>
+    <a class="btn primary small" href="play.html" data-i18n="land.navPlay">Играть</a>
   </nav>
 </header>
 
@@ -19,11 +22,15 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <span class="eyebrow">История Казахстана · подготовка к ЕНТ</span>
-      <h1>Проснись в <em>прошлом</em> Казахстана</h1>
-      <p class="pitch">Расспроси людей той эпохи, узнай событие, год и героя — так же, как спрашивает ЕНТ.</p>
-      <p class="cta"><a class="btn primary" href="play.html">Играть бесплатно</a><a class="btn ghost" href="#how">Как это работает</a></p>
-      <ul class="facts"><li>📱 с телефона</li><li>⏱ 5 минут на заход</li><li>🔓 без регистрации</li></ul>
+      <span class="eyebrow" data-i18n="land.eyebrow">История Казахстана · подготовка к ЕНТ</span>
+      <h1 data-i18n-html="land.heroH1">Проснись в <em>прошлом</em> Казахстана</h1>
+      <p class="pitch" data-i18n="land.heroPitch">Расспроси людей той эпохи, узнай событие, год и героя — так же, как спрашивает ЕНТ.</p>
+      <p class="cta"><a class="btn primary" href="play.html" data-i18n="land.ctaPlay">Играть бесплатно</a><a class="btn ghost" href="#how" data-i18n="land.ctaHow">Как это работает</a></p>
+      <ul class="facts">
+        <li data-i18n="land.factPhone">📱 с телефона</li>
+        <li data-i18n="land.factTime">⏱ 5 минут на заход</li>
+        <li data-i18n="land.factFree">🔓 без регистрации</li>
+      </ul>
     </div>
     <figure class="phone"><img fetchpriority="high" width="310" height="551" src="img/step-1-vision.jpg" alt="3D-сцена: аул у реки, люди в халатах у костра, над ними знаки вопроса"></figure>
   </div>
@@ -32,16 +39,16 @@
 <!-- 2. Проблема -->
 <section class="band">
   <div class="wrap">
-    <h2>Половина ЕНТ по истории — не про даты</h2>
+    <h2 data-i18n="land.probH2">Половина ЕНТ по истории — не про даты</h2>
     <div class="split">
       <div>
-        <p>В тесте по истории Казахстана 20 заданий. Десять из них — контекстные: дан отрывок документа, описание человека или карта, и по ним надо узнать эпоху, событие и героя.</p>
-        <p>Учебник и карточки учат список дат. А узнавать эпоху по описанию никто не тренирует — и на этих заданиях теряют баллы.</p>
+        <p data-i18n="land.probP1">В тесте по истории Казахстана 20 заданий. Десять из них — контекстные: дан отрывок документа, описание человека или карта, и по ним надо узнать эпоху, событие и героя.</p>
+        <p data-i18n="land.probP2">Учебник и карточки учат список дат. А узнавать эпоху по описанию никто не тренирует — и на этих заданиях теряют баллы.</p>
       </div>
       <div class="bars" aria-label="20 заданий ЕНТ по истории Казахстана">
-        <div class="bar"><span style="width:50%" class="plain"></span><b>10 заданий</b> с одним ответом: факты и даты</div>
-        <div class="bar"><span style="width:50%" class="ctx"></span><b>10 заданий</b> контекстные: документ, личность, карта</div>
-        <p class="note">По спецификации ЕНТ 2026 года, по данным порталов подготовки.</p>
+        <div class="bar"><span style="width:50%" class="plain"></span><span data-i18n-html="land.bar1"><b>10 заданий</b> с одним ответом: факты и даты</span></div>
+        <div class="bar"><span style="width:50%" class="ctx"></span><span data-i18n-html="land.bar2"><b>10 заданий</b> контекстные: документ, личность, карта</span></div>
+        <p class="note" data-i18n="land.barNote">По спецификации ЕНТ 2026 года, по данным порталов подготовки.</p>
       </div>
     </div>
   </div>
@@ -50,36 +57,36 @@
 <!-- 3. Как это работает -->
 <section class="band alt" id="how">
   <div class="wrap">
-    <h2>Как это работает</h2>
+    <h2 data-i18n="land.howH2">Как это работает</h2>
     <ol class="steps">
       <li>
         <img loading="lazy" decoding="async" width="300" height="375" src="img/step-1-vision.jpg" alt="3D-сцена видения">
-        <h3>Попади в прошлое</h3>
-        <p>Ты в 3D-сцене и не знаешь, где ты. Подойди к людям и расспроси их — подсказки ложатся в дәптер.</p>
+        <h3 data-i18n="land.step1H3">Попади в прошлое</h3>
+        <p data-i18n="land.step1P">Ты в 3D-сцене и не знаешь, где ты. Подойди к людям и расспроси их — подсказки ложатся в дәптер.</p>
       </li>
       <li>
         <img loading="lazy" decoding="async" width="300" height="375" src="img/step-2-dossier.jpg" alt="Досье: описание человека без имени и вопросы">
-        <h3>Узнай эпоху по описанию</h3>
-        <p>Досье — как контекстный блок ЕНТ: описание без имени и даты и пять вопросов. Кто, когда, где, какая тема.</p>
+        <h3 data-i18n="land.step2H3">Узнай эпоху по описанию</h3>
+        <p data-i18n="land.step2P">Досье — как контекстный блок ЕНТ: описание без имени и даты и пять вопросов. Кто, когда, где, какая тема.</p>
       </li>
       <li>
         <img loading="lazy" decoding="async" width="300" height="375" src="img/step-3-remember.jpg" alt="Итог досье: «Запомни» и слабые темы ЕНТ">
-        <h3>Запомни и подтяни слабое</h3>
-        <p>В конце — одна строка «Запомни»: дата, место, герой. И список тем ЕНТ, где ты ошибаешься чаще всего.</p>
+        <h3 data-i18n="land.step3H3">Запомни и подтяни слабое</h3>
+        <p data-i18n="land.step3P">В конце — одна строка «Запомни»: дата, место, герой. И список тем ЕНТ, где ты ошибаешься чаще всего.</p>
       </li>
     </ol>
   </div>
 </section>
 
 <!-- 4. Режимы -->
-<section class="band">
+<section class="band" id="modes">
   <div class="wrap">
-    <h2>Режимы</h2>
+    <h2 data-i18n="land.modesH2">Режимы</h2>
     <div class="modes">
-      <a class="mode hot" href="vision.html"><i>🌄</i><b>Видение</b><span>3D</span><small>Проснись в событии и назови его, год и героя.</small></a>
-      <a class="mode" href="dossier.html"><i>📜</i><b>Досье</b><span>как на ЕНТ</span><small>Описание и пять вопросов к нему.</small></a>
-      <a class="mode" href="order.html"><i>⏳</i><b>Что было раньше?</b><span>разминка</span><small>Из двух событий выбери более раннее.</small></a>
-      <a class="mode" href="map.html"><i>🗺️</i><b>Угадай где</b><span>разминка</span><small>Поставь событие на карту.</small></a>
+      <a class="mode hot" href="vision.html"><i>🌄</i><b data-i18n="land.mode1Title">Видение</b><span data-i18n="land.mode1Tag">3D</span><small data-i18n="land.mode1Desc">Проснись в событии и назови его, год и героя.</small></a>
+      <a class="mode" href="dossier.html"><i>📜</i><b data-i18n="land.mode2Title">Досье</b><span data-i18n="land.mode2Tag">как на ЕНТ</span><small data-i18n="land.mode2Desc">Описание и пять вопросов к нему.</small></a>
+      <a class="mode" href="order.html"><i>⏳</i><b data-i18n="land.mode3Title">Что было раньше?</b><span data-i18n="land.mode3Tag">разминка</span><small data-i18n="land.mode3Desc">Из двух событий выбери более раннее.</small></a>
+      <a class="mode" href="map.html"><i>🗺️</i><b data-i18n="land.mode4Title">Угадай где</b><span data-i18n="land.mode4Tag">разминка</span><small data-i18n="land.mode4Desc">Поставь событие на карту.</small></a>
     </div>
   </div>
 </section>
@@ -88,39 +95,43 @@
 <section class="band find">
   <div class="wrap split">
     <div>
-      <h2>Ответа нет в поиске — его знают только люди той эпохи</h2>
-      <p>В «Видении» нельзя выбрать вариант наугад. Чтобы назвать событие, надо поговорить с его участниками: султан скажет, откуда ушли кочевья, певец — о ком поют. Так дата и место запоминаются вместе с людьми, а не отдельной строкой.</p>
-      <p>Все факты сверены с набором данных хакатона: учебники истории Казахстана 5–11 классов и спецификация ЕНТ.</p>
+      <h2 data-i18n="land.whyH2">Ответа нет в поиске — его знают только люди той эпохи</h2>
+      <p data-i18n="land.whyP1">В «Видении» нельзя выбрать вариант наугад. Чтобы назвать событие, надо поговорить с его участниками: султан скажет, откуда ушли кочевья, певец — о ком поют. Так дата и место запоминаются вместе с людьми, а не отдельной строкой.</p>
+      <p data-i18n="land.whyP2">Все факты сверены с набором данных хакатона: учебники истории Казахстана 5–11 классов и спецификация ЕНТ.</p>
     </div>
     <figure class="phone small"><img loading="lazy" decoding="async" width="300" height="375" src="img/step-1-vision.jpg" alt=""></figure>
   </div>
 </section>
 
 <!-- 6. Команда -->
-<section class="band">
+<section class="band" id="team">
   <div class="wrap">
-    <h2>Команда</h2>
+    <h2 data-i18n="land.teamH2">Команда</h2>
     <ul class="team">
-      <li data-i="J"><div><a href="https://github.com/Jan-ky">Jan-ky</a><small>капитан</small></div></li>
-      <li data-i="N"><div><a href="https://github.com/Nuonder">Nuonder</a><small>участник</small></div></li>
-      <li data-i="A"><div><a href="https://github.com/aigozynurasul-a11y">aigozynurasul-a11y</a><small>участник</small></div></li>
+      <li data-i="J"><div><a href="https://github.com/Jan-ky">Jan-ky</a><small data-i18n="land.roleCap">капитан</small></div></li>
+      <li data-i="N"><div><a href="https://github.com/Nuonder">Nuonder</a><small data-i18n="land.roleMember">участник</small></div></li>
+      <li data-i="A"><div><a href="https://github.com/aigozynurasul-a11y">aigozynurasul-a11y</a><small data-i18n="land.roleMember">участник</small></div></li>
     </ul>
-    <p class="note">Winter Camp, AQL Academy, Атырау, 13 декабря 2026.</p>
+    <p class="note" data-i18n="land.teamPlace">Winter Camp, AQL Academy, Атырау, 13 декабря 2026.</p>
   </div>
 </section>
 
 <!-- 7. Финальный призыв -->
 <section class="hero final">
   <div class="wrap">
-    <h2>Пять минут — и одна дата останется с тобой</h2>
+    <h2 data-i18n="land.finalH2">Пять минут — и одна дата останется с тобой</h2>
     <p class="cta">
-      <a class="btn primary" href="play.html">Начать играть</a>
-      <a class="btn ghost" href="https://github.com/Jan-ky/history-starter">Код на GitHub</a>
+      <a class="btn primary" href="play.html" data-i18n="land.finalPlay">Начать играть</a>
+      <a class="btn ghost" href="https://github.com/Jan-ky/history-starter" data-i18n="land.finalGit">Код на GitHub</a>
     </p>
   </div>
 </section>
 
-<footer class="wrap note">
+<footer class="wrap note" data-i18n="land.footer">
   Данные: учебники истории Казахстана и всемирной истории, спецификации ЕНТ (testcenter.kz), Википедия (CC BY-SA), Wikimedia Commons, historical-basemaps (GPL-3.0).
 </footer>
+<script src="app.js?v=4"></script>
+<script>
+  initLang();
+</script>
 </html>

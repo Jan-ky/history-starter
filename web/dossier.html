@@ -1,29 +1,36 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-i18n-title="dossier.title">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Досье · Видение</title>
-<link rel="stylesheet" href="style.css?v=3">
-<header><a href="/">Видение</a><span id="who"></span></header>
+<link rel="stylesheet" href="style.css?v=4">
+<header>
+  <a href="/" data-i18n="brand">Видение</a>
+  <div class="head-right">
+    <button class="lang-btn" id="lang" type="button">ҚАЗ</button>
+    <span id="who"></span>
+  </div>
+</header>
 <main>
-  <span class="eyebrow">Как на ЕНТ · контекстный блок</span>
-  <h1>Досье</h1>
-  <p class="muted">Как контекстный блок на ЕНТ: прочитай описание и ответь на пять вопросов. 10 очков за верный ответ.</p>
-  <p class="muted" id="kind">Загружаю досье…</p>
-  <div class="context" id="context"><p class="muted">Подбираю исторический блок…</p></div>
+  <div class="back-row"><a class="back-link" href="play.html" data-i18n="backModes">← Режимы</a></div>
+  <span class="eyebrow" data-i18n="dossier.eyebrow">Как на ЕНТ · контекстный блок</span>
+  <h1 data-i18n="dossier.h1">Досье</h1>
+  <p class="muted" data-i18n="dossier.lead">Как контекстный блок на ЕНТ: прочитай описание и ответь на пять вопросов. 10 очков за верный ответ.</p>
+  <p class="muted" id="kind" data-i18n="dossier.loadingKind">Загружаю досье…</p>
+  <div class="context" id="context"><p class="muted" data-i18n="dossier.loadingCtx">Подбираю исторический блок…</p></div>
   <div id="questions"></div>
   <div class="result" id="result" hidden></div>
-  <p><button class="btn primary" id="next" hidden>Новое досье</button></p>
+  <p><button class="btn primary" id="next" hidden data-i18n="dossier.next">Новое досье</button></p>
   <section id="weak" hidden>
-    <h2>Твои слабые темы ЕНТ</h2>
-    <p class="muted">Темы, где ты ошибаешься чаще всего. Повтори их по учебнику перед следующим досье.</p>
+    <h2 data-i18n="dossier.topicsH2">Твои слабые темы ЕНТ</h2>
+    <p class="muted" data-i18n="dossier.topicsLead">Темы, где ты ошибаешься чаще всего. Повтори их по учебнику перед следующим досье.</p>
     <table>
-      <thead><tr><th>Тема</th><th class="num">Верно</th></tr></thead>
+      <thead><tr><th data-i18n="dossier.thTopic">Тема</th><th class="num" data-i18n="dossier.thStats">Верно / всего</th></tr></thead>
       <tbody id="weak-list"></tbody>
     </table>
   </section>
 </main>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script>
   requireName();
   const kind = document.getElementById('kind');
@@ -32,12 +39,14 @@
   const result = document.getElementById('result');
   const next = document.getElementById('next');
   let shown = ''; // id и число ответов того, что уже на экране
+  let currentData = null;
 
   // Рисует досье. Ответы приходят с сервера, поэтому второе устройство видит то же самое.
-  function show(d) {
+  function show(d, force) {
     const key = d.id + ':' + d.answers.length;
-    if (key === shown) return;
+    if (!force && key === shown) return;
     shown = key;
+    currentData = d;
     const answered = new Map(d.answers.map((a) => [a.q, a]));
 
     kind.textContent = d.kind;
@@ -78,11 +87,11 @@
       const verdict = document.createElement('p');
       const mark = document.createElement('b');
       mark.className = d.score >= 3 ? 'ok' : 'bad';
-      mark.textContent = 'Верно ' + d.score + ' из ' + d.questions.length;
-      verdict.append(mark, ' · всего очков: ' + d.total);
+      mark.textContent = t('dossier.verdict', { correct: d.score, total: d.questions.length });
+      verdict.append(mark, t('dossier.totalPts', { total: d.total }));
       const remember = document.createElement('p');
       const label = document.createElement('b');
-      label.textContent = 'Запомни: ';
+      label.textContent = t('dossier.rememberLabel');
       remember.append(label, d.remember);
       result.append(verdict, remember);
       showWeak();
@@ -104,7 +113,7 @@
       topic.append(small);
       const score = document.createElement('td');
       score.className = 'num';
-      score.textContent = row.correct + ' из ' + row.answers;
+      score.textContent = t('dossier.ratio', { correct: row.correct, answers: row.answers });
       tr.append(topic, score);
       body.append(tr);
     }
@@ -117,7 +126,7 @@
       show(await postJSON('/api/dossier/answer', { player: playerName(), block, q, pick }));
     } catch (err) {
       list.querySelectorAll('button').forEach((b) => (b.disabled = false));
-      alert('Не получилось отправить ответ: ' + err.message);
+      alert(t('dossier.errSend') + err.message);
     }
   }
 
@@ -125,6 +134,10 @@
     const url = '/api/dossier/current?player=' + encodeURIComponent(playerName()) + (fresh ? '&fresh=1' : '');
     show(await getJSON(url));
   }
+
+  initLang(() => {
+    if (currentData) show(currentData, true);
+  });
 
   next.addEventListener('click', () => { load(true); window.scrollTo(0, 0); });
   load(false);

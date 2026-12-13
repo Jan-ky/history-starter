@@ -1,22 +1,29 @@
 <!doctype html>
-<html lang="ru">
+<html lang="ru" data-i18n-title="map.title">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Угадай где · Видение</title>
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 <!-- Leaflet — библиотека карт. Грузится из интернета, как и сама карта. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<header><a href="/">Видение</a><span id="who"></span></header>
+<header>
+  <a href="/" data-i18n="brand">Видение</a>
+  <div class="head-right">
+    <button class="lang-btn" id="lang" type="button">ҚАЗ</button>
+    <span id="who"></span>
+  </div>
+</header>
 <main>
+  <div class="back-row"><a class="back-link" href="play.html" data-i18n="backModes">← Режимы</a></div>
   <p class="muted" id="date"></p>
-  <h1 id="title">Загружаю вопрос…</h1>
-  <p class="muted">Где это произошло? Нажми на карту.</p>
+  <h1 id="title" data-i18n="map.loadingTitle">Загружаю вопрос…</h1>
+  <p class="muted" data-i18n="map.lead">Где это произошло? Нажми на карту.</p>
   <div id="map"></div>
   <div class="result" id="result" hidden></div>
-  <p><button class="btn primary" id="next" hidden>Дальше</button></p>
+  <p><button class="btn primary" id="next" hidden data-i18n="map.next">Дальше</button></p>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 <script>
   requireName();
   const result = document.getElementById('result');
@@ -28,10 +35,24 @@
   const drawn = L.layerGroup().addTo(map); // всё, что рисуем поверх карты
   let question = null;
   let answered = false;
+  let lastRes = null;
+
+  function renderResult(res) {
+    result.textContent = '';
+    const verdict = document.createElement('p');
+    const mark = document.createElement('b');
+    mark.className = res.points >= 75 ? 'ok' : 'bad';
+    mark.textContent = t('map.verdict', { km: res.km, pts: res.points });
+    verdict.append(mark, t('map.totalPts', { total: res.total }));
+    const text = document.createElement('p');
+    text.textContent = res.place + '. ' + res.text;
+    result.append(verdict, text);
+  }
 
   async function ask() {
     question = await getJSON('/api/map/question');
     answered = false;
+    lastRes = null;
     drawn.clearLayers();
     map.setView([48, 67], 4);
     document.getElementById('title').textContent = question.title;
@@ -47,6 +68,7 @@
     const res = await postJSON('/api/map/answer', {
       player: playerName(), id: question.id, lat: guess.lat, lng: guess.lng,
     });
+    lastRes = res;
 
     // Точка игрока, настоящее место и линия между ними.
     const truth = [res.lat, res.lng];
@@ -55,17 +77,14 @@
     L.polyline([guess, truth], { color: '#e6bf63', dashArray: '6 8' }).addTo(drawn);
     map.fitBounds(L.latLngBounds([guess, truth]).pad(0.4));
 
-    result.textContent = '';
-    const verdict = document.createElement('p');
-    const mark = document.createElement('b');
-    mark.className = res.points >= 75 ? 'ok' : 'bad';
-    mark.textContent = 'Промах ' + res.km + ' км, +' + res.points;
-    verdict.append(mark, ' · всего очков: ' + res.total);
-    const text = document.createElement('p');
-    text.textContent = res.place + '. ' + res.text;
-    result.append(verdict, text);
+    renderResult(res);
     result.hidden = false;
     next.hidden = false;
+  });
+
+  initLang(() => {
+    if (question) document.getElementById('title').textContent = question.title;
+    if (lastRes) renderResult(lastRes);
   });
 
   next.addEventListener('click', ask);
