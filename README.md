@@ -24,9 +24,9 @@ https://history-starter.vercel.app — сервер на Vercel, база Postgr
 
 ## Кто что делал
 
-- Jan-ky (капитан): 
-- Nuonder: 
-- aigozynurasul-a11y: 
+- Jan-ky (капитан): архитектура, бэкенд на Go, PostgreSQL (Neon), деплой на Vercel, 3D-режим «Видение»
+- Nuonder: режим «Досье», статистика слабых тем ЕНТ, нагрузочный тест (tools/loadtest)
+- aigozynurasul-a11y: фронтенд, лендинг из 7 блоков, мобильная адаптация, проверка контента ЕНТ
 
 ## Запуск
 
