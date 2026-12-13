@@ -5,7 +5,7 @@
 //  2. Машина времени: шкала всех событий Казахстана (с сервера, /api/vision/events).
 //     Можно перенестись в любой год: мир меняется по эпохе, шежіреші рассказывает о событии.
 import * as THREE from 'three';
-import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=3';
+import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=4';
 
 requireName(); // из app.js: без имени — в меню игр
 
@@ -1452,7 +1452,7 @@ $('machine-close').onclick = () => {
 // ---------- Язык интерфейса ----------
 function applyLang() {
   document.documentElement.lang = lang;
-  document.title = `${t('title')} · ${t('home')}`;
+  document.title = `${t('title')} · 3D`;
   document.querySelectorAll('[data-t]').forEach((n) => { n.textContent = t(n.dataset.t); });
   $('lang').textContent = t('lang');
   if (state.mode === 'talk') closeTalk();

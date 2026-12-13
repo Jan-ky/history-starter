@@ -69,6 +69,9 @@
     });
     lastRes = res;
     picked.classList.add(res.correct ? 'right' : 'wrong');
+    if (!res.correct) {
+      cards.querySelectorAll('button').forEach((b) => { if (b !== picked) b.classList.add('right'); });
+    }
 
     // После ответа сервер присылает даты: теперь их можно показать.
     renderResult(res);

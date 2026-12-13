@@ -218,8 +218,17 @@ func mask(text, secret string) string {
 }
 
 var yearRe = regexp.MustCompile(`\b\d{3,4}\b`)
-func maskDates(t, d string) string { if d != "" { t = mask(t, d) }; return yearRe.ReplaceAllString(t, "…") }
+
+func maskDates(t, d string) string {
+	if d != "" {
+		t = mask(t, d)
+	}
+	return yearRe.ReplaceAllString(t, "…")
+}
 func topicName(n int) string { return dTopics[n].Name }
+
+// sentence ставит в конце одну точку: «… гг.» не превращается в «… гг..».
+func sentence(s string) string { return strings.TrimRight(strings.TrimSpace(s), ".") + "." }
 
 func firstTopic(ts []int) int {
 	for _, t := range ts {
@@ -238,14 +247,23 @@ func personBlock() (dBlock, bool) {
 		return dBlock{}, false
 	}
 	b := dBlock{Kind: "Историческая личность", Topic: t}
-	b.Context = append(b.Context, "Этот человек: "+maskDates(mask(p.Role, p.Name), "")+".")
+	b.Context = append(b.Context, sentence("Этот человек: "+maskDates(mask(p.Role, p.Name), "")))
 	reigns := dReigns[p.ID]
 	if len(reigns) > 0 && reigns[0].Title != "" {
-		b.Context = append(b.Context, "Носил титул: "+mask(mask(reigns[0].Title, p.Name), reigns[0].State)+".")
+		title := mask(mask(reigns[0].Title, p.Name), reigns[0].State)
+		// Титул, повторяющий роль, ничего не добавляет: «хан Младшего жуза» дважды.
+		if !strings.Contains(strings.ToLower(p.Role), strings.ToLower(title)) {
+			b.Context = append(b.Context, sentence("Носил титул: "+title))
+		}
 	}
 	// Место показываем, только если в нём нет имени: «Хан … (… …)» ничего не подсказывает.
+	// Без титула у личности есть вопрос про место — тогда место в описании не показываем.
 	if len(reigns) > 0 && p.Place != "" && mask(p.Place, p.Name) == p.Place {
-		b.Context = append(b.Context, "Связан с местом: "+p.Place+".")
+		b.Context = append(b.Context, sentence("Связан с местом: "+p.Place))
+	}
+	// Раздел курса — подсказка уровня учебника, тему ЕНТ (вопрос 3) он не выдаёт.
+	if sec := dTopics[t].Section; sec != "" {
+		b.Context = append(b.Context, sentence("Раздел курса: "+sec))
 	}
 
 	var names, centuries, places, states []string

@@ -80,6 +80,7 @@
     renderResult(res);
     result.hidden = false;
     next.hidden = false;
+    next.scrollIntoView({ behavior: 'smooth', block: 'end' }); // на телефоне итог под картой
   });
 
   initLang(() => {
