@@ -8,6 +8,8 @@ package main
 
 import (
 	"context"
+	crand "crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"log"
 	"math"
@@ -15,7 +17,10 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -82,10 +87,15 @@ type Card struct {
 	Title string `json:"title"`
 }
 
-// GET /api/order/question — два события, между которыми не меньше 20 лет
+// GET /api/order/question — два события, между которыми не меньше 20 лет.
+// Сервер запоминает выданный вопрос (qid): ответить можно только на него и только один раз.
 func orderQuestion(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "вопрос берут методом GET", http.StatusMethodNotAllowed) // 405
+		return
+	}
+	player := requirePlayer(w, r)
+	if player == "" {
 		return
 	}
 	a := dated[rand.Intn(len(dated))]
@@ -93,9 +103,16 @@ func orderQuestion(w http.ResponseWriter, r *http.Request) {
 	for abs(a.Year-b.Year) < 20 {
 		b = dated[rand.Intn(len(dated))]
 	}
-	writeJSON(w, http.StatusOK, map[string]Card{
-		"a": {ID: a.ID, Title: a.Title},
-		"b": {ID: b.ID, Title: b.Title},
+	qid, err := issueQuestion(r.Context(), player, "order", a.ID+"+"+b.ID)
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"qid": qid,
+		"a":   Card{ID: a.ID, Title: a.Title},
+		"b":   Card{ID: b.ID, Title: b.Title},
 	})
 }
 
@@ -105,23 +122,33 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ответ отправляют методом POST", http.StatusMethodNotAllowed) // 405
 		return
 	}
+	player := requirePlayer(w, r)
+	if player == "" {
+		return
+	}
 	var in struct {
-		Player string `json:"player"`
-		A      string `json:"a"`
-		B      string `json:"b"`
-		Pick   string `json:"pick"`
+		QID  string `json:"qid"`
+		Pick string `json:"pick"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest) // 400
 		return
 	}
-	in.Player = cleanName(in.Player)
-	a, okA := byID[in.A]
-	b, okB := byID[in.B]
-	if in.Player == "" || !okA || !okB || (in.Pick != in.A && in.Pick != in.B) {
-		http.Error(w, "нужны player, a, b и pick (id одного из двух событий)", http.StatusBadRequest) // 400
+	ctx := r.Context()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
 		return
 	}
+	defer tx.Rollback(ctx)
+	payload, ok := takeQuestion(ctx, tx, in.QID, player, "order")
+	ids := strings.SplitN(payload, "+", 2)
+	if !ok || len(ids) != 2 || (in.Pick != ids[0] && in.Pick != ids[1]) {
+		http.Error(w, "вопрос уже отвечен или не твой; pick — id одного из двух событий", http.StatusConflict) // 409
+		return
+	}
+	a, b := byID[ids[0]], byID[ids[1]]
 
 	earlier := a
 	if b.Year < a.Year {
@@ -133,7 +160,10 @@ func orderAnswer(w http.ResponseWriter, r *http.Request) {
 		points = 10
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "order", in.A+"+"+in.B, correct, points)
+	total, err := saveAnswer(ctx, tx, player, "order", payload, correct, points)
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
 	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
@@ -156,8 +186,18 @@ func mapQuestion(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "вопрос берут методом GET", http.StatusMethodNotAllowed) // 405
 		return
 	}
+	player := requirePlayer(w, r)
+	if player == "" {
+		return
+	}
 	e := placed[rand.Intn(len(placed))]
-	writeJSON(w, http.StatusOK, map[string]string{"id": e.ID, "title": e.Title, "date": e.DateLabel})
+	qid, err := issueQuestion(r.Context(), player, "map", e.ID)
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"qid": qid, "title": e.Title, "date": e.DateLabel})
 }
 
 // POST /api/map/answer — игрок поставил точку; чем ближе к месту события, тем больше очков
@@ -166,20 +206,31 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ответ отправляют методом POST", http.StatusMethodNotAllowed) // 405
 		return
 	}
-	var in struct {
-		Player string  `json:"player"`
-		ID     string  `json:"id"`
-		Lat    float64 `json:"lat"`
-		Lng    float64 `json:"lng"`
-	}
-	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
-		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest) // 400
+	player := requirePlayer(w, r)
+	if player == "" {
 		return
 	}
-	in.Player = cleanName(in.Player)
-	e, ok := byID[in.ID]
-	if in.Player == "" || !ok {
-		http.Error(w, "нужны player, id события, lat и lng", http.StatusBadRequest) // 400
+	var in struct {
+		QID string  `json:"qid"`
+		Lat float64 `json:"lat"`
+		Lng float64 `json:"lng"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil || in.Lat < -90 || in.Lat > 90 || in.Lng < -180 || in.Lng > 180 {
+		http.Error(w, "нужны qid, lat (−90…90) и lng (−180…180)", http.StatusBadRequest) // 400
+		return
+	}
+	ctx := r.Context()
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(ctx)
+	id, ok := takeQuestion(ctx, tx, in.QID, player, "map")
+	e, known := byID[id]
+	if !ok || !known {
+		http.Error(w, "вопрос уже отвечен или не твой", http.StatusConflict) // 409
 		return
 	}
 
@@ -189,7 +240,10 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 		points = 0
 	}
 
-	total, err := saveAnswer(r.Context(), in.Player, "map", e.ID, points >= 75, points)
+	total, err := saveAnswer(ctx, tx, player, "map", e.ID, points >= 75, points)
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
 	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError) // 500
@@ -210,12 +264,12 @@ func mapAnswer(w http.ResponseWriter, r *http.Request) {
 
 // saveAnswer начисляет очки игроку и записывает ответ в журнал.
 // Возвращает, сколько очков у игрока стало всего.
-func saveAnswer(ctx context.Context, player, game, question string, correct bool, points int) (int, error) {
+func saveAnswer(ctx context.Context, q dbtx, player, game, question string, correct bool, points int) (int, error) {
 	// Одна команда: если игрока ещё нет, создать, иначе прибавить очки.
 	// Проверка «есть ли игрок» и изменение не разделены, поэтому два
 	// одновременных ответа не потеряют очки друг друга.
 	var total int
-	err := db.QueryRow(ctx,
+	err := q.QueryRow(ctx,
 		`INSERT INTO players (name, points, answers) VALUES ($1, $2, 1)
 		 ON CONFLICT (name) DO UPDATE
 		 SET points = players.points + $2, answers = players.answers + 1
@@ -223,10 +277,39 @@ func saveAnswer(ctx context.Context, player, game, question string, correct bool
 	if err != nil {
 		return 0, err
 	}
-	_, err = db.Exec(ctx,
+	_, err = q.Exec(ctx,
 		`INSERT INTO answers (player, game, question, correct, points) VALUES ($1, $2, $3, $4, $5)`,
 		player, game, question, correct, points)
 	return total, err
+}
+
+// dbtx — то, что умеют и пул соединений, и транзакция: так saveAnswer работает внутри транзакции.
+type dbtx interface {
+	Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error)
+	QueryRow(ctx context.Context, sql string, args ...any) pgx.Row
+}
+
+// issueQuestion запоминает, какой вопрос выдан игроку. Ответ принимается только на выданный вопрос.
+func issueQuestion(ctx context.Context, player, game, payload string) (string, error) {
+	buf := make([]byte, 16)
+	crand.Read(buf)
+	qid := hex.EncodeToString(buf)
+	_, err := db.Exec(ctx, `INSERT INTO issued_questions (id, player, game, payload) VALUES ($1, $2, $3, $4)`,
+		qid, player, game, payload)
+	// Старые невыданные вопросы чистим понемногу.
+	db.Exec(ctx, `DELETE FROM issued_questions WHERE created_at < now() - interval '1 day'`)
+	return qid, err
+}
+
+// takeQuestion помечает вопрос отвеченным и возвращает, что в нём было.
+// Одна команда UPDATE … WHERE answered_at IS NULL: два одинаковых ответа сразу не пройдут оба.
+func takeQuestion(ctx context.Context, tx pgx.Tx, qid, player, game string) (string, bool) {
+	var payload string
+	err := tx.QueryRow(ctx,
+		`UPDATE issued_questions SET answered_at = now()
+		 WHERE id = $1 AND player = $2 AND game = $3 AND answered_at IS NULL AND created_at > now() - interval '1 hour'
+		 RETURNING payload`, qid, player, game).Scan(&payload)
+	return payload, err == nil
 }
 
 // GET /api/leaderboard — двадцать лучших игроков
@@ -297,6 +380,14 @@ func createTables(ctx context.Context) error {
 			points  INT NOT NULL DEFAULT 0 CHECK (points >= 0),
 			answers INT NOT NULL DEFAULT 0
 		);
+		CREATE TABLE IF NOT EXISTS issued_questions (
+			id          TEXT PRIMARY KEY,
+			player      TEXT NOT NULL,
+			game        TEXT NOT NULL,
+			payload     TEXT NOT NULL,
+			created_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
+			answered_at TIMESTAMPTZ
+		);
 		CREATE TABLE IF NOT EXISTS answers (
 			id         SERIAL PRIMARY KEY,
 			player     TEXT NOT NULL,
@@ -335,6 +426,14 @@ func main() {
 	if err = createVisionTables(ctx); err != nil {
 		log.Fatal("не получилось создать таблицы видений: ", err)
 	}
+	if err = createAuthTables(ctx); err != nil {
+		log.Fatal("не получилось создать таблицы аккаунтов: ", err)
+	}
+
+	http.HandleFunc("/api/auth/register", authRegister)
+	http.HandleFunc("/api/auth/login", authLogin)
+	http.HandleFunc("/api/auth/logout", authLogout)
+	http.HandleFunc("/api/auth/me", authMe)
 
 	http.HandleFunc("/api/order/question", orderQuestion)
 	http.HandleFunc("/api/order/answer", orderAnswer)
@@ -355,5 +454,13 @@ func main() {
 		port = "8080"
 	}
 	log.Println("Сервер слушает http://localhost:" + port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           secure(http.DefaultServeMux),
+		ReadHeaderTimeout: 10 * time.Second, // медленный клиент не займёт сервер навсегда
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second,
+		IdleTimeout:       120 * time.Second,
+	}
+	log.Fatal(srv.ListenAndServe())
 }

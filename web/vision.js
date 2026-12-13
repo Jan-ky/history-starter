@@ -1217,7 +1217,7 @@ let bests = {};
 function best(id) { return Number(bests[id] || 0); }
 async function loadBests() {
   try {
-    bests = await getJSON('/api/vision/best?player=' + encodeURIComponent(playerName()));
+    bests = await getJSON('/api/vision/best');
   } catch {
     bests = {};
     VISIONS.forEach((v) => { bests[v.id] = Number(localStorage.getItem('vision.best.' + v.id) || 0); });
@@ -1358,7 +1358,7 @@ function leaveVision() {
 function showResult() {
   const v = state.v, score = Math.max(20, 100 - 15 * state.mistakes);
   const saved = el('p', { className: 'muted' }, t('saving'));
-  postJSON('/api/vision/result', { player: playerName(), vision: v.id, run: state.run, mistakes: state.mistakes })
+  postJSON('/api/vision/result', { vision: v.id, run: state.run, mistakes: state.mistakes })
     .then((r) => {
       bests[v.id] = r.best;
       saved.textContent = r.points ? t('saved', { p: r.points, t: r.total }) : t('savedAgain', { t: r.total });

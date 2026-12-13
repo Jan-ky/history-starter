@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Досье · Видение</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 <header>
   <a href="/" data-i18n="brand">Видение</a>
   <div class="head-right">
@@ -30,7 +30,7 @@
     </table>
   </section>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 <script>
   requireName();
   const kind = document.getElementById('kind');
@@ -100,7 +100,7 @@
 
   // Слабые темы считает сервер по всем ответам игрока.
   async function showWeak() {
-    const rows = await getJSON('/api/dossier/stats?player=' + encodeURIComponent(playerName()));
+    const rows = await getJSON('/api/dossier/stats');
     const body = document.getElementById('weak-list');
     body.textContent = '';
     for (const row of rows) {
@@ -123,7 +123,7 @@
   async function answer(block, q, pick, list) {
     list.querySelectorAll('button').forEach((b) => (b.disabled = true));
     try {
-      show(await postJSON('/api/dossier/answer', { player: playerName(), block, q, pick }));
+      show(await postJSON('/api/dossier/answer', { block, q, pick }));
     } catch (err) {
       list.querySelectorAll('button').forEach((b) => (b.disabled = false));
       alert(t('dossier.errSend') + err.message);
@@ -131,7 +131,7 @@
   }
 
   async function load(fresh) {
-    const url = '/api/dossier/current?player=' + encodeURIComponent(playerName()) + (fresh ? '&fresh=1' : '');
+    const url = '/api/dossier/current' + (fresh ? '?fresh=1' : '');
     show(await getJSON(url));
   }
 

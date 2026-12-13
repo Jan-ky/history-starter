@@ -4,11 +4,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#120e22">
 <title>Играть · Видение</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 <style>
   .hello { display: grid; gap: 10px; padding: 20px; border-radius: 20px; background: linear-gradient(160deg, #2e2366, #1b1530); border: 1px solid #4a3d7e; box-shadow: var(--shadow); }
   .hello label { font-weight: 700; }
-  .hello.ok input { border-color: var(--ok); }
+  .hello .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hello .btn { text-align: center; }
+  .hello .err { margin: 0; color: var(--bad); font-weight: 600; font-size: 15px; }
+  .hello .me { margin: 0; font-size: 18px; }
+  .hello .me b { color: var(--gold-2); }
+  @media (max-width: 380px) { .hello .row { grid-template-columns: 1fr; } }
   .hello .hint { font-size: 14px; color: var(--muted); margin: 0; }
   .hello .hint.warn { color: var(--gold-2); font-weight: 600; }
   .hello.shake { animation: shake .35s; }
@@ -39,9 +44,21 @@
   <h1 data-i18n="play.h1">Во что сыграем?</h1>
 
   <div class="hello" id="hello">
-    <label for="name" data-i18n="play.nameLabel">Как тебя зовут?</label>
-    <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" data-i18n-ph="play.namePh" autocomplete="off" enterkeyhint="done">
-    <p class="hint" id="hint" data-i18n="play.hintDefault">Без регистрации. С этим именем можно играть с телефона и ноутбука — прогресс общий.</p>
+    <form id="auth" class="stack" novalidate>
+      <label for="name" data-i18n="play.nameLabel">Вход</label>
+      <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" data-i18n-ph="play.namePh" autocomplete="username" autocapitalize="off" spellcheck="false">
+      <input id="pass" type="password" maxlength="72" placeholder="Пароль (от 6 символов)" data-i18n-ph="play.passPh" autocomplete="current-password">
+      <p class="err" id="err" role="alert" hidden></p>
+      <div class="row">
+        <button class="btn primary" id="login" type="submit" data-i18n="play.login">Войти</button>
+        <button class="btn" id="register" type="button" data-i18n="play.register">Создать аккаунт</button>
+      </div>
+    </form>
+    <div id="signed" class="stack" hidden>
+      <p class="me"><span data-i18n="play.loggedAs">Ты вошёл как</span> <b id="me-name"></b></p>
+      <button class="btn" id="logout" type="button" data-i18n="play.logout">Выйти</button>
+    </div>
+    <p class="hint" id="hint" data-i18n="play.hintDefault"></p>
   </div>
 
   <h2 data-i18n="play.modesH2">Режимы</h2>
@@ -58,51 +75,85 @@
     <tbody id="board"><tr><td colspan="4" class="muted" data-i18n="play.boardEmpty">Пока пусто — стань первым</td></tr></tbody>
   </table>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 <script>
   const input = document.getElementById('name');
+  const pass = document.getElementById('pass');
+  const form = document.getElementById('auth');
+  const signed = document.getElementById('signed');
   const hello = document.getElementById('hello');
   const hint = document.getElementById('hint');
+  const err = document.getElementById('err');
   const who = document.getElementById('who');
-  let needNameHint = false;
+  let needNameHint = new URLSearchParams(location.search).has('needName');
 
-  function updateHint() {
-    hint.textContent = t(needNameHint && !playerName() ? 'play.hintNeedName' : 'play.hintDefault');
-    hint.classList.toggle('warn', needNameHint && !playerName());
+  function render() {
+    const name = playerName();
+    form.hidden = !!name;
+    signed.hidden = !name;
+    document.getElementById('me-name').textContent = name; // textContent: имя не станет кодом
+    who.textContent = name;
+    hello.classList.toggle('ok', !!name);
+    hint.textContent = t(name ? 'play.hintIn' : needNameHint ? 'play.hintNeedName' : 'play.hintDefault');
+    hint.classList.toggle('warn', !name && needNameHint);
+    last = ''; // перерисовать таблицу: подсветка «это я» могла смениться
   }
 
-  function mark() {
-    hello.classList.toggle('ok', !!playerName());
-    who.textContent = playerName();
-    if (playerName()) needNameHint = false;
-    updateHint();
+  function showError(text) {
+    err.textContent = text;
+    err.hidden = !text;
   }
 
-  initLang(() => { updateHint(); });
-
-  input.value = playerName();
-  if (new URLSearchParams(location.search).has('needName') && !playerName()) {
-    needNameHint = true;
-    input.focus();
+  async function auth(kind) {
+    showError('');
+    if (!input.value.trim() || !pass.value) { showError(t('play.errFields')); return; }
+    const buttons = form.querySelectorAll('button');
+    buttons.forEach((b) => (b.disabled = true));
+    try {
+      const res = await fetch('/api/auth/' + kind, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: input.value, password: pass.value }),
+      });
+      if (!res.ok) { showError(await readError(res)); return; }
+      const me = await res.json();
+      rememberName(me.name);
+      pass.value = '';
+      needNameHint = false;
+      render();
+      showBoard();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      buttons.forEach((b) => (b.disabled = false));
+    }
   }
-  mark();
 
-  input.addEventListener('input', () => {
-    localStorage.setItem('player.name', input.value.trim());
-    mark();
+  form.addEventListener('submit', (event) => { event.preventDefault(); auth('login'); });
+  document.getElementById('register').addEventListener('click', () => auth('register'));
+  document.getElementById('logout').addEventListener('click', async () => {
+    await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+    rememberName('');
+    render();
   });
 
-  // Игры открываем только с именем.
+  initLang(() => render());
+  render();
+  whoAmI().then(render); // сервер — главный: кэш в браузере мог устареть
+  if (needNameHint && !playerName()) input.focus();
+
+  // Игры открываем только после входа.
   document.querySelectorAll('a.game').forEach((link) => link.addEventListener('click', (event) => {
     if (playerName()) return;
     event.preventDefault();
     needNameHint = true;
-    updateHint();
+    render();
     hello.classList.remove('shake'); void hello.offsetWidth; hello.classList.add('shake');
     input.focus();
   }));
 
-  let last = '';
+  var last = '';
   async function showBoard() {
     const rows = await getJSON('/api/leaderboard');
     const key = JSON.stringify(rows);

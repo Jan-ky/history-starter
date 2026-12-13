@@ -11,11 +11,16 @@ import (
 	"encoding/json"
 	"log"
 	"net/http"
-	"regexp"
 	"sort"
+
+	"github.com/jackc/pgx/v5/pgconn"
 )
 
-var visionID = regexp.MustCompile(`^[a-z0-9_-]{1,40}$`)
+// Видения, за которые дают очки. Любой другой id сервер не примет: иначе можно
+// выдумать сколько угодно «видений» и получить за каждое по 100 очков.
+var storyVisions = map[string]bool{
+	"khanate": true, "ordabasy": true, "torgai1916": true, "alash1917": true, "independence1991": true,
+}
 
 func createVisionTables(ctx context.Context) error {
 	_, err := db.Exec(ctx, `
@@ -46,8 +51,11 @@ func visionResult(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "результат отправляют методом POST", http.StatusMethodNotAllowed)
 		return
 	}
+	player := requirePlayer(w, r)
+	if player == "" {
+		return
+	}
 	var in struct {
-		Player   string `json:"player"`
 		Vision   string `json:"vision"`
 		Run      string `json:"run"`
 		Mistakes int    `json:"mistakes"`
@@ -56,12 +64,11 @@ func visionResult(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest)
 		return
 	}
-	in.Player = cleanName(in.Player)
-	if in.Player == "" || !visionID.MatchString(in.Vision) || len(in.Run) < 8 || len(in.Run) > 64 || in.Mistakes < 0 {
-		http.Error(w, "нужны player, vision, run (8–64 символа) и mistakes ≥ 0", http.StatusBadRequest)
+	if !storyVisions[in.Vision] || len(in.Run) < 8 || len(in.Run) > 64 || in.Mistakes < 0 || in.Mistakes > 100 {
+		http.Error(w, "нужны vision (одно из сюжетных), run (8–64 символа) и mistakes 0…100", http.StatusBadRequest)
 		return
 	}
-	points := visionScore(in.Mistakes)
+	score := visionScore(in.Mistakes)
 	ctx := r.Context()
 
 	tx, err := db.Begin(ctx)
@@ -71,22 +78,39 @@ func visionResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer tx.Rollback(ctx)
-	tag, err := tx.Exec(ctx,
-		`INSERT INTO vision_runs (run, player, vision, mistakes, points) VALUES ($1, $2, $3, $4, $5)
-		 ON CONFLICT (run) DO NOTHING`, in.Run, in.Player, in.Vision, in.Mistakes, points)
+	// Очки — только за улучшение своего рекорда в этом видении. Проходить одно видение
+	// снова и снова можно, но больше 100 очков за него не набрать.
+	// Блокировка аккаунта (FOR UPDATE) выстраивает одновременные прохождения игрока в очередь:
+	// два первых прохождения сразу не получат по 100 очков.
+	_, err = tx.Exec(ctx, `SELECT 1 FROM accounts WHERE name = $1 FOR UPDATE`, player)
+	var prevBest int
+	if err == nil {
+		err = tx.QueryRow(ctx, `SELECT COALESCE(MAX(points), 0) FROM vision_runs WHERE player = $1 AND vision = $2`,
+			player, in.Vision).Scan(&prevBest)
+	}
+	points := 0
+	if score > prevBest {
+		points = score - prevBest
+	}
+	var tag pgconn.CommandTag
+	if err == nil {
+		tag, err = tx.Exec(ctx,
+			`INSERT INTO vision_runs (run, player, vision, mistakes, points) VALUES ($1, $2, $3, $4, $5)
+			 ON CONFLICT (run) DO NOTHING`, in.Run, player, in.Vision, in.Mistakes, score)
+	}
 	if err == nil && tag.RowsAffected() == 1 {
 		_, err = tx.Exec(ctx,
 			`INSERT INTO players (name, points, answers) VALUES ($1, $2, 1)
 			 ON CONFLICT (name) DO UPDATE SET points = players.points + $2, answers = players.answers + 1`,
-			in.Player, points)
+			player, points)
 		if err == nil {
 			_, err = tx.Exec(ctx,
 				`INSERT INTO answers (player, game, question, correct, points) VALUES ($1, 'vision', $2, $3, $4)`,
-				in.Player, in.Vision, in.Mistakes == 0, points)
+				player, in.Vision, in.Mistakes == 0, points)
 		}
 	} else if err == nil {
-		// Повтор: отдаём очки того прохождения, которое уже записано.
-		err = tx.QueryRow(ctx, `SELECT points FROM vision_runs WHERE run = $1`, in.Run).Scan(&points)
+		// Повтор того же прохождения (второе нажатие, обрыв сети): новых очков нет.
+		points = 0
 	}
 	if err == nil {
 		err = tx.Commit(ctx)
@@ -97,21 +121,20 @@ func visionResult(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var total, best int
-	db.QueryRow(ctx, `SELECT points FROM players WHERE name = $1`, in.Player).Scan(&total)
+	db.QueryRow(ctx, `SELECT points FROM players WHERE name = $1`, player).Scan(&total)
 	db.QueryRow(ctx, `SELECT COALESCE(MAX(points), 0) FROM vision_runs WHERE player = $1 AND vision = $2`,
-		in.Player, in.Vision).Scan(&best)
+		player, in.Vision).Scan(&best)
 	writeJSON(w, http.StatusOK, map[string]int{"points": points, "total": total, "best": best})
 }
 
-// GET /api/vision/best?player=Имя — рекорды игрока по каждому видению: {"khanate": 85}
+// GET /api/vision/best — рекорды игрока по каждому видению: {"khanate": 85}
 func visionBest(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "рекорды берут методом GET", http.StatusMethodNotAllowed)
 		return
 	}
-	player := cleanName(r.URL.Query().Get("player"))
+	player := requirePlayer(w, r) // только из сессии: чужое имя в адресе ничего не даст
 	if player == "" {
-		http.Error(w, "нужно имя игрока: ?player=", http.StatusBadRequest)
 		return
 	}
 	rows, err := db.Query(r.Context(),

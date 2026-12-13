@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"math/rand"
 	"net/http"
+	"net/http/cookiejar"
 	"net/url"
 	"os"
 	"sync"
@@ -22,8 +23,18 @@ import (
 
 var base = "http://localhost:8080"
 
+// client — браузер одного тестового игрока: хранит cookie сессии.
+var client *http.Client
+
+// login регистрирует тестового игрока и делает его текущим.
+func login(name string) error {
+	jar, _ := cookiejar.New(nil)
+	client = &http.Client{Jar: jar}
+	return post("/api/auth/register", map[string]string{"name": name, "password": "test-pass-" + name}, nil)
+}
+
 func get(path string, out any) error {
-	res, err := http.Get(base + path)
+	res, err := client.Get(base + path)
 	if err != nil {
 		return err
 	}
@@ -36,7 +47,7 @@ func get(path string, out any) error {
 
 func post(path string, body any, out any) error {
 	raw, _ := json.Marshal(body)
-	res, err := http.Post(base+path, "application/json", bytes.NewReader(raw))
+	res, err := client.Post(base+path, "application/json", bytes.NewReader(raw))
 	if err != nil {
 		return err
 	}
@@ -96,19 +107,23 @@ func main() {
 
 	// 1. Досье: один и тот же ответ сто раз одновременно.
 	p1 := "нагрузка-досье-" + tag
+	if err := login(p1); err != nil {
+		fmt.Println("сервер не отвечает:", err)
+		os.Exit(1)
+	}
 	var d struct {
 		ID        string `json:"id"`
 		Questions []struct {
 			Options []string `json:"options"`
 		} `json:"questions"`
 	}
-	if err := get("/api/dossier/current?player="+url.QueryEscape(p1), &d); err != nil {
+	if err := get("/api/dossier/current", &d); err != nil {
 		fmt.Println("сервер не отвечает:", err)
 		os.Exit(1)
 	}
 	pick := d.Questions[0].Options[0]
 	fails := parallel(100, func(int) error {
-		return post("/api/dossier/answer", map[string]any{"player": p1, "block": d.ID, "q": 0, "pick": pick}, nil)
+		return post("/api/dossier/answer", map[string]any{"block": d.ID, "q": 0, "pick": pick}, nil)
 	})
 	pts, n := points(p1)
 	all = check(fails == 0 && n == 1 && (pts == 0 || pts == 10),
@@ -116,8 +131,10 @@ func main() {
 
 	// 2. «Что было раньше?»: сто разных ответов одновременно.
 	p2 := "нагрузка-раньше-" + tag
+	login(p2)
 	fails = parallel(100, func(int) error {
 		var q struct {
+			QID  string `json:"qid"`
 			A, B struct {
 				ID string `json:"id"`
 			}
@@ -125,7 +142,7 @@ func main() {
 		if err := get("/api/order/question", &q); err != nil {
 			return err
 		}
-		return post("/api/order/answer", map[string]any{"player": p2, "a": q.A.ID, "b": q.B.ID, "pick": q.A.ID}, nil)
+		return post("/api/order/answer", map[string]any{"qid": q.QID, "pick": q.A.ID}, nil)
 	})
 	_, n = points(p2)
 	all = check(fails == 0 && n == 100,
@@ -133,9 +150,10 @@ func main() {
 
 	// 3. «Видение»: одно прохождение отправлено сто раз.
 	p3 := "нагрузка-видение-" + tag
+	login(p3)
 	run := "run-" + tag + "-loadtest"
 	fails = parallel(100, func(int) error {
-		return post("/api/vision/result", map[string]any{"player": p3, "vision": "khanate", "run": run, "mistakes": 1}, nil)
+		return post("/api/vision/result", map[string]any{"vision": "khanate", "run": run, "mistakes": 1}, nil)
 	})
 	pts, n = points(p3)
 	all = check(fails == 0 && n == 1 && pts == 85,

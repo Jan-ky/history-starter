@@ -504,7 +504,7 @@ func viewOf(ctx context.Context, id, player string, b dBlock) (dView, error) {
 
 // ---------- адреса ----------
 
-// GET /api/dossier/current?player=Имя — текущее досье игрока.
+// GET /api/dossier/current — текущее досье игрока.
 // Незаконченное досье продолжается: так ноутбук и телефон видят одно и то же.
 // С ?fresh=1 начинается новое досье.
 func dossierCurrent(w http.ResponseWriter, r *http.Request) {
@@ -512,9 +512,8 @@ func dossierCurrent(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "досье берут методом GET", http.StatusMethodNotAllowed)
 		return
 	}
-	player := cleanName(r.URL.Query().Get("player"))
+	player := requirePlayer(w, r) // только из сессии: чужое имя в адресе ничего не даст
 	if player == "" {
-		http.Error(w, "нужно имя игрока: ?player=", http.StatusBadRequest)
 		return
 	}
 	ctx := r.Context()
@@ -566,16 +565,15 @@ func dossierCurrent(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, v)
 }
 
-// GET /api/dossier/stats?player=Имя — темы ЕНТ, где игрок ошибается чаще всего.
+// GET /api/dossier/stats — темы ЕНТ, где игрок ошибается чаще всего.
 // Тема попадает в список, если по ней не меньше двух ответов.
 func dossierStats(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodGet {
 		http.Error(w, "статистику берут методом GET", http.StatusMethodNotAllowed)
 		return
 	}
-	player := cleanName(r.URL.Query().Get("player"))
+	player := requirePlayer(w, r) // только из сессии: чужое имя в адресе ничего не даст
 	if player == "" {
-		http.Error(w, "нужно имя игрока: ?player=", http.StatusBadRequest)
 		return
 	}
 	rows, err := db.Query(r.Context(),
@@ -609,28 +607,30 @@ func dossierStats(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, list)
 }
 
-// POST /api/dossier/answer — принимает player, block, q, pick.
+// POST /api/dossier/answer — принимает block, q, pick; игрок — из сессии.
 // Первый ответ на вопрос записывается и даёт очки, повторный ничего не меняет.
 func dossierAnswer(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
 		http.Error(w, "ответ отправляют методом POST", http.StatusMethodNotAllowed)
 		return
 	}
+	player := requirePlayer(w, r)
+	if player == "" {
+		return
+	}
 	var in struct {
-		Player string `json:"player"`
-		Block  string `json:"block"`
-		Q      int    `json:"q"`
-		Pick   string `json:"pick"`
+		Block string `json:"block"`
+		Q     int    `json:"q"`
+		Pick  string `json:"pick"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
 		http.Error(w, "в теле запроса должен быть JSON", http.StatusBadRequest)
 		return
 	}
-	in.Player = cleanName(in.Player)
 	ctx := r.Context()
 	owner, b, err := loadBlock(ctx, in.Block)
-	if err != nil || owner != in.Player || in.Q < 0 || in.Q >= len(b.Questions) {
-		http.Error(w, "нужны player, block (досье этого игрока), q и pick", http.StatusBadRequest)
+	if err != nil || owner != player || in.Q < 0 || in.Q >= len(b.Questions) {
+		http.Error(w, "нужны block (твоё досье), q и pick", http.StatusBadRequest)
 		return
 	}
 	q := b.Questions[in.Q]
@@ -656,7 +656,7 @@ func dossierAnswer(w http.ResponseWriter, r *http.Request) {
 	defer tx.Rollback(ctx)
 	tag, err := tx.Exec(ctx,
 		`INSERT INTO dossier_answers (block_id, q, player, pick, correct, topic) VALUES ($1, $2, $3, $4, $5, $6)
-		 ON CONFLICT (block_id, q) DO NOTHING`, in.Block, in.Q, in.Player, in.Pick, correct, q.Topic)
+		 ON CONFLICT (block_id, q) DO NOTHING`, in.Block, in.Q, player, in.Pick, correct, q.Topic)
 	if err == nil && tag.RowsAffected() == 1 {
 		points := 0
 		if correct {
@@ -665,11 +665,11 @@ func dossierAnswer(w http.ResponseWriter, r *http.Request) {
 		_, err = tx.Exec(ctx,
 			`INSERT INTO players (name, points, answers) VALUES ($1, $2, 1)
 			 ON CONFLICT (name) DO UPDATE SET points = players.points + $2, answers = players.answers + 1`,
-			in.Player, points)
+			player, points)
 		if err == nil {
 			_, err = tx.Exec(ctx,
 				`INSERT INTO answers (player, game, question, correct, points) VALUES ($1, 'dossier', $2, $3, $4)`,
-				in.Player, fmt.Sprintf("%s#%d", in.Block, in.Q), correct, points)
+				player, fmt.Sprintf("%s#%d", in.Block, in.Q), correct, points)
 		}
 	}
 	if err == nil {
@@ -680,7 +680,7 @@ func dossierAnswer(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
 		return
 	}
-	v, err := viewOf(ctx, in.Block, in.Player, b)
+	v, err := viewOf(ctx, in.Block, player, b)
 	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError)

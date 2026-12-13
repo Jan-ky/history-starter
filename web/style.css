@@ -45,12 +45,12 @@ p { margin: 8px 0; }
 
 /* поля ввода не мельче 16px: иначе iPhone приближает страницу */
 input, select, textarea, button { font: inherit; font-size: max(16px, 1em); }
-input[type=text] {
+input[type=text], input[type=password] {
   width: 100%; padding: 14px 16px; color: var(--ink); background: var(--panel);
   border: 1.5px solid var(--line); border-radius: var(--r); transition: border-color .15s, box-shadow .15s;
 }
-input[type=text]::placeholder { color: #7d74a3; }
-input[type=text]:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(230, 191, 99, .18); }
+input[type=text]::placeholder, input[type=password]::placeholder { color: #7d74a3; }
+input[type=text]:focus, input[type=password]:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 4px rgba(230, 191, 99, .18); }
 
 /* Кнопки и карточки-варианты */
 .btn {

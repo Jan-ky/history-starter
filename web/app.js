@@ -1,21 +1,55 @@
 // Общие функции и локализация (РУС / ҚАЗ) для всех страниц.
 
-// Имя игрока хранится в браузере. Пароля нет: это стартер, а не готовый вход.
+// Вход — имя и пароль. Сервер узнаёт игрока по сессии в cookie (HttpOnly: скрипт её не видит)
+// и никогда не верит имени из запроса. Здесь имя хранится только для показа в шапке.
 function playerName() {
   return localStorage.getItem('player.name') || '';
 }
 
-// Если имени нет, отправляем на страницу игр, где его спрашивают.
-function requireName() {
-  if (!playerName()) location.href = '/play.html?needName=1';
-  const tag = document.getElementById('who');
-  if (tag) tag.textContent = playerName();
+function rememberName(name) {
+  if (name) localStorage.setItem('player.name', name);
+  else localStorage.removeItem('player.name');
 }
 
-// GET-запрос к серверу, ответ в JSON.
+// Кто вошёл, по мнению сервера. Возвращает имя или ''.
+async function whoAmI() {
+  try {
+    const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+    if (!res.ok) { rememberName(''); return ''; }
+    const me = await res.json();
+    rememberName(me.name);
+    return me.name;
+  } catch (e) {
+    return playerName(); // нет сети — показываем то, что было
+  }
+}
+
+function toLogin() {
+  rememberName('');
+  location.href = '/play.html?needName=1';
+}
+
+// Страницы игр открываются только после входа.
+function requireName() {
+  if (!playerName()) { toLogin(); return; }
+  const tag = document.getElementById('who');
+  if (tag) tag.textContent = playerName();
+  whoAmI().then((name) => {
+    if (!name) toLogin();
+    else if (tag) tag.textContent = name;
+  });
+}
+
+async function readError(res) {
+  const text = await res.text();
+  try { return JSON.parse(text).error || text; } catch (e) { return text; }
+}
+
+// GET-запрос к серверу, ответ в JSON. Сессия кончилась — на страницу входа.
 async function getJSON(url) {
-  const res = await fetch(url);
-  if (!res.ok) throw new Error(await res.text());
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (res.status === 401) { toLogin(); throw new Error('нужно войти'); }
+  if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
 
@@ -23,10 +57,12 @@ async function getJSON(url) {
 async function postJSON(url, body) {
   const res = await fetch(url, {
     method: 'POST',
+    credentials: 'same-origin',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),
   });
-  if (!res.ok) throw new Error(await res.text());
+  if (res.status === 401) { toLogin(); throw new Error('нужно войти'); }
+  if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
 
@@ -116,10 +152,17 @@ const I18N = {
     'play.title': 'Играть · Видение',
     'play.eyebrow': 'История Казахстана · ЕНТ',
     'play.h1': 'Во что сыграем?',
-    'play.nameLabel': 'Как тебя зовут?',
+    'play.nameLabel': 'Вход',
     'play.namePh': 'Имя для таблицы лидеров',
-    'play.hintDefault': 'Без регистрации. С этим именем можно играть с телефона и ноутбука — прогресс общий.',
-    'play.hintNeedName': 'Сначала впиши имя — так сервер сохранит твои очки.',
+    'play.passPh': 'Пароль (от 6 символов)',
+    'play.login': 'Войти',
+    'play.register': 'Создать аккаунт',
+    'play.logout': 'Выйти',
+    'play.loggedAs': 'Ты вошёл как',
+    'play.hintDefault': 'Новый игрок — придумай имя и пароль и нажми «Создать аккаунт». С ними можно играть с телефона и ноутбука — прогресс общий.',
+    'play.hintNeedName': 'Сначала войди — так сервер сохранит твои очки, и никто другой не сыграет под твоим именем.',
+    'play.hintIn': 'Очки сохраняются на сервере. На другом устройстве войди с тем же именем и паролем.',
+    'play.errFields': 'Впиши имя и пароль.',
     'play.modesH2': 'Режимы',
     'play.mode1Badge': 'главное',
     'play.mode1Title': 'Видение · 3D',
@@ -244,10 +287,17 @@ const I18N = {
     'play.title': 'Ойнау · Видение',
     'play.eyebrow': 'Қазақстан тарихы · ҰБТ',
     'play.h1': 'Не ойнаймыз?',
-    'play.nameLabel': 'Атың кім?',
+    'play.nameLabel': 'Кіру',
     'play.namePh': 'Көшбасшылар кестесіне арналған есім',
-    'play.hintDefault': 'Тіркеусіз. Осы есіммен телефоннан да, ноутбуктен де ойнауға болады — ұпай ортақ.',
-    'play.hintNeedName': 'Алдымен есіміңді жаз — сонда сервер ұпайыңды сақтайды.',
+    'play.passPh': 'Құпиясөз (кемінде 6 таңба)',
+    'play.login': 'Кіру',
+    'play.register': 'Аккаунт ашу',
+    'play.logout': 'Шығу',
+    'play.loggedAs': 'Сен кірдің:',
+    'play.hintDefault': 'Жаңа ойыншы — есім мен құпиясөз ойлап тауып, «Аккаунт ашу» бас. Олармен телефоннан да, ноутбуктен де ойнауға болады — ұпай ортақ.',
+    'play.hintNeedName': 'Алдымен кір — сонда сервер ұпайыңды сақтайды, ал сенің атыңмен ешкім ойнай алмайды.',
+    'play.hintIn': 'Ұпай серверде сақталады. Басқа құрылғыда сол есім мен құпиясөзбен кір.',
+    'play.errFields': 'Есім мен құпиясөзді жаз.',
     'play.modesH2': 'Режимдер',
     'play.mode1Badge': 'негізгі',
     'play.mode1Title': 'Видение · 3D',

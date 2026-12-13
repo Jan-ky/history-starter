@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Что было раньше? · Видение</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 <header>
   <a href="/" data-i18n="brand">Видение</a>
   <div class="head-right">
@@ -20,7 +20,7 @@
   <div class="result" id="result" hidden></div>
   <p><button class="btn primary" id="next" hidden data-i18n="order.next">Дальше</button></p>
 </main>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 <script>
   requireName();
   const cards = document.getElementById('cards');
@@ -65,7 +65,7 @@
   async function answer(picked) {
     cards.querySelectorAll('button').forEach((b) => (b.disabled = true));
     const res = await postJSON('/api/order/answer', {
-      player: playerName(), a: question.a.id, b: question.b.id, pick: picked.dataset.id,
+      qid: question.qid, pick: picked.dataset.id,
     });
     lastRes = res;
     picked.classList.add(res.correct ? 'right' : 'wrong');

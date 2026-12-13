@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Угадай где · Видение</title>
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=6">
 <!-- Leaflet — библиотека карт. Грузится из интернета, как и сама карта. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <header>
@@ -23,7 +23,7 @@
   <p><button class="btn primary" id="next" hidden data-i18n="map.next">Дальше</button></p>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js?v=4"></script>
+<script src="app.js?v=6"></script>
 <script>
   requireName();
   const result = document.getElementById('result');
@@ -66,7 +66,7 @@
     answered = true;
     const guess = event.latlng;
     const res = await postJSON('/api/map/answer', {
-      player: playerName(), id: question.id, lat: guess.lat, lng: guess.lng,
+      qid: question.qid, lat: guess.lat, lng: guess.lng,
     });
     lastRes = res;
 
