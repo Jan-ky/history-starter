@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Досье · История: стартер</title>
+<link rel="stylesheet" href="style.css">
+<header><a href="/">История: стартер</a><span id="who"></span></header>
+<main>
+  <h1>Досье</h1>
+  <p class="muted">Как контекстный блок на ЕНТ: прочитай описание и ответь на пять вопросов. 10 очков за верный ответ.</p>
+  <p class="muted" id="kind"></p>
+  <div class="context" id="context"></div>
+  <div id="questions"></div>
+  <div class="result" id="result" hidden></div>
+  <p><button class="btn primary" id="next" hidden>Новое досье</button></p>
+  <section id="weak" hidden>
+    <h2>Твои слабые темы ЕНТ</h2>
+    <p class="muted">Темы, где ты ошибаешься чаще всего. Повтори их по учебнику перед следующим досье.</p>
+    <table>
+      <thead><tr><th>Тема</th><th class="num">Верно</th></tr></thead>
+      <tbody id="weak-list"></tbody>
+    </table>
+  </section>
+</main>
+<script src="app.js"></script>
+<script>
+  requireName();
+  const kind = document.getElementById('kind');
+  const context = document.getElementById('context');
+  const questions = document.getElementById('questions');
+  const result = document.getElementById('result');
+  const next = document.getElementById('next');
+  let shown = ''; // id и число ответов того, что уже на экране
+
+  // Рисует досье. Ответы приходят с сервера, поэтому второе устройство видит то же самое.
+  function show(d) {
+    const key = d.id + ':' + d.answers.length;
+    if (key === shown) return;
+    shown = key;
+    const answered = new Map(d.answers.map((a) => [a.q, a]));
+
+    kind.textContent = d.kind;
+    context.textContent = '';
+    for (const line of d.context) {
+      const p = document.createElement('p');
+      p.textContent = line;
+      context.append(p);
+    }
+
+    questions.textContent = '';
+    d.questions.forEach((q, i) => {
+      const title = document.createElement('h2');
+      title.textContent = (i + 1) + '. ' + q.text;
+      const list = document.createElement('div');
+      list.className = 'stack';
+      const a = answered.get(i);
+      for (const option of q.options) {
+        const button = document.createElement('button');
+        button.className = 'btn card';
+        button.textContent = option;
+        if (a) {
+          button.disabled = true;
+          if (option === a.right) button.classList.add('right');
+          else if (option === a.pick) button.classList.add('wrong');
+        } else {
+          button.addEventListener('click', () => answer(d.id, i, option, list));
+        }
+        list.append(button);
+      }
+      questions.append(title, list);
+    });
+
+    result.hidden = !d.done;
+    next.hidden = !d.done;
+    if (d.done) {
+      result.textContent = '';
+      const verdict = document.createElement('p');
+      const mark = document.createElement('b');
+      mark.className = d.score >= 3 ? 'ok' : 'bad';
+      mark.textContent = 'Верно ' + d.score + ' из ' + d.questions.length;
+      verdict.append(mark, ' · всего очков: ' + d.total);
+      const remember = document.createElement('p');
+      const label = document.createElement('b');
+      label.textContent = 'Запомни: ';
+      remember.append(label, d.remember);
+      result.append(verdict, remember);
+      showWeak();
+    }
+  }
+
+  // Слабые темы считает сервер по всем ответам игрока.
+  async function showWeak() {
+    const rows = await getJSON('/api/dossier/stats?player=' + encodeURIComponent(playerName()));
+    const body = document.getElementById('weak-list');
+    body.textContent = '';
+    for (const row of rows) {
+      const tr = document.createElement('tr');
+      const topic = document.createElement('td');
+      topic.textContent = row.topic;
+      const small = document.createElement('small');
+      small.className = 'muted';
+      small.textContent = ' · ' + row.section;
+      topic.append(small);
+      const score = document.createElement('td');
+      score.className = 'num';
+      score.textContent = row.correct + ' из ' + row.answers;
+      tr.append(topic, score);
+      body.append(tr);
+    }
+    document.getElementById('weak').hidden = rows.length === 0;
+  }
+
+  async function answer(block, q, pick, list) {
+    list.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    try {
+      show(await postJSON('/api/dossier/answer', { player: playerName(), block, q, pick }));
+    } catch (err) {
+      list.querySelectorAll('button').forEach((b) => (b.disabled = false));
+      alert('Не получилось отправить ответ: ' + err.message);
+    }
+  }
+
+  async function load(fresh) {
+    const url = '/api/dossier/current?player=' + encodeURIComponent(playerName()) + (fresh ? '&fresh=1' : '');
+    show(await getJSON(url));
+  }
+
+  next.addEventListener('click', () => { load(true); window.scrollTo(0, 0); });
+  load(false);
+  setInterval(() => load(false), 3000); // второе устройство подтягивает ответы раз в три секунды
+</script>
+</html>

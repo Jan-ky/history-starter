@@ -311,6 +311,7 @@ func createTables(ctx context.Context) error {
 
 func main() {
 	loadEvents()
+	loadDossierData()
 
 	dbURL := os.Getenv("DATABASE_URL")
 	if dbURL == "" {
@@ -328,12 +329,24 @@ func main() {
 	if err = createTables(ctx); err != nil {
 		log.Fatal("не получилось создать таблицы: ", err)
 	}
+	if err = createDossierTables(ctx); err != nil {
+		log.Fatal("не получилось создать таблицы досье: ", err)
+	}
+	if err = createVisionTables(ctx); err != nil {
+		log.Fatal("не получилось создать таблицы видений: ", err)
+	}
 
 	http.HandleFunc("/api/order/question", orderQuestion)
 	http.HandleFunc("/api/order/answer", orderAnswer)
 	http.HandleFunc("/api/map/question", mapQuestion)
 	http.HandleFunc("/api/map/answer", mapAnswer)
 	http.HandleFunc("/api/leaderboard", leaderboard)
+	http.HandleFunc("/api/dossier/current", dossierCurrent)
+	http.HandleFunc("/api/dossier/answer", dossierAnswer)
+	http.HandleFunc("/api/dossier/stats", dossierStats)
+	http.HandleFunc("/api/player", playerInfo)
+	http.HandleFunc("/api/vision/result", visionResult)
+	http.HandleFunc("/api/vision/best", visionBest)
 	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090

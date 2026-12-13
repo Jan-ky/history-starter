@@ -28,3 +28,4 @@ table { width: 100%; border-collapse: collapse; }
 td, th { text-align: left; padding: 10px 6px; border-bottom: 1px solid var(--line); }
 td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 #map { height: 56vh; min-height: 320px; border: 1.5px solid var(--ink); border-radius: 6px; margin-top: 12px; }
+.context { padding: 14px 16px; border: 1.5px solid var(--ink); border-left-width: 6px; border-radius: 6px; background: #f4f5ff; }
