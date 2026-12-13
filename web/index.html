@@ -2,58 +2,124 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>История: стартер</title>
+<title>Видение · история Казахстана к ЕНТ</title>
+<meta name="description" content="Проснись в прошлом Казахстана, расспроси людей и узнай эпоху по описанию — так, как спрашивает ЕНТ.">
 <link rel="stylesheet" href="style.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
-<main>
-  <h1>История Казахстана: сыграем?</h1>
-  <p class="muted">Четыре игры по истории. Очки хранит сервер, поэтому таблица одна на всех.</p>
+<link rel="stylesheet" href="landing.css">
 
-  <h2>Как тебя зовут</h2>
-  <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" autocomplete="off">
+<header class="land-head">
+  <a href="/">Видение</a>
+  <nav>
+    <a href="#how">Как это работает</a>
+    <a class="btn primary small" href="play.html">Играть</a>
+  </nav>
+</header>
 
-  <h2>Игры</h2>
-  <div class="stack">
-    <a class="btn card" href="order.html">Что было раньше?<small>Два события. Выбери то, что случилось раньше. 10 очков за верный ответ.</small></a>
-    <a class="btn card" href="map.html">Угадай где<small>Событие без подсказок. Поставь точку на карте. До 100 очков за точность.</small></a>
-    <a class="btn card" href="vision.html">Видение (3D)<small>Ты проваливаешься в прошлое. Расспроси людей вокруг и назови событие, год и героя.</small></a>
-    <a class="btn card" href="dossier.html">Досье<small>Контекстный блок, как на ЕНТ: описание без имени и даты и пять вопросов к нему. 10 очков за верный ответ.</small></a>
+<!-- 1. Первый экран -->
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div>
+      <h1>Проснись в прошлом Казахстана</h1>
+      <p class="pitch">Расспроси людей той эпохи, узнай событие, год и героя — так же, как спрашивает ЕНТ.</p>
+      <p class="cta"><a class="btn primary" href="play.html">Играть</a></p>
+      <p class="note">Бесплатно, в браузере, на телефоне. Без регистрации: только имя.</p>
+    </div>
+    <figure class="phone"><img src="img/step-1-vision.jpg" alt="3D-сцена: аул у реки, люди в халатах у костра, над ними знаки вопроса"></figure>
   </div>
+</section>
 
-  <h2>Таблица лидеров</h2>
-  <table>
-    <thead><tr><th>Игрок</th><th class="num">Ответов</th><th class="num">Очки</th></tr></thead>
-    <tbody id="board"><tr><td colspan="3" class="muted">Пока пусто</td></tr></tbody>
-  </table>
-</main>
-<script src="app.js"></script>
-<script>
-  const input = document.getElementById('name');
-  input.value = playerName();
-  input.addEventListener('input', () => localStorage.setItem('player.name', input.value.trim()));
+<!-- 2. Проблема -->
+<section class="band">
+  <div class="wrap">
+    <h2>Половина ЕНТ по истории — не про даты</h2>
+    <div class="split">
+      <div>
+        <p>В тесте по истории Казахстана 20 заданий. Десять из них — контекстные: дан отрывок документа, описание человека или карта, и по ним надо узнать эпоху, событие и героя.</p>
+        <p>Учебник и карточки учат список дат. А узнавать эпоху по описанию никто не тренирует — и на этих заданиях теряют баллы.</p>
+      </div>
+      <div class="bars" aria-label="20 заданий ЕНТ по истории Казахстана">
+        <div class="bar"><span style="width:50%" class="plain"></span><b>10 заданий</b> с одним ответом: факты и даты</div>
+        <div class="bar"><span style="width:50%" class="ctx"></span><b>10 заданий</b> контекстные: документ, личность, карта</div>
+        <p class="note">По спецификации ЕНТ 2026 года, по данным порталов подготовки.</p>
+      </div>
+    </div>
+  </div>
+</section>
 
-  // Игры открываем только с именем.
-  document.querySelectorAll('a.card').forEach((link) => link.addEventListener('click', (event) => {
-    if (!playerName()) { event.preventDefault(); input.focus(); }
-  }));
+<!-- 3. Как это работает -->
+<section class="band alt" id="how">
+  <div class="wrap">
+    <h2>Как это работает</h2>
+    <ol class="steps">
+      <li>
+        <img src="img/step-1-vision.jpg" alt="3D-сцена видения">
+        <h3>Попади в прошлое</h3>
+        <p>Ты в 3D-сцене и не знаешь, где ты. Подойди к людям и расспроси их — подсказки ложатся в дәптер.</p>
+      </li>
+      <li>
+        <img src="img/step-2-dossier.jpg" alt="Досье: описание человека без имени и вопросы">
+        <h3>Узнай эпоху по описанию</h3>
+        <p>Досье — как контекстный блок ЕНТ: описание без имени и даты и пять вопросов. Кто, когда, где, какая тема.</p>
+      </li>
+      <li>
+        <img src="img/step-3-remember.jpg" alt="Итог досье: «Запомни» и слабые темы ЕНТ">
+        <h3>Запомни и подтяни слабое</h3>
+        <p>В конце — одна строка «Запомни»: дата, место, герой. И список тем ЕНТ, где ты ошибаешься чаще всего.</p>
+      </li>
+    </ol>
+  </div>
+</section>
 
-  async function showBoard() {
-    const rows = await getJSON('/api/leaderboard');
-    const body = document.getElementById('board');
-    if (rows.length === 0) return;
-    body.textContent = '';
-    for (const row of rows) {
-      const tr = document.createElement('tr');
-      for (const [value, cls] of [[row.name, ''], [row.answers, 'num'], [row.points, 'num']]) {
-        const td = document.createElement('td');
-        td.textContent = value; // textContent, а не innerHTML: имя игрока не станет кодом страницы
-        td.className = cls;
-        tr.append(td);
-      }
-      body.append(tr);
-    }
-  }
-  showBoard();
-  setInterval(showBoard, 3000); // таблица обновляется сама раз в три секунды
-</script>
+<!-- 4. Режимы -->
+<section class="band">
+  <div class="wrap">
+    <h2>Режимы</h2>
+    <div class="modes">
+      <a class="mode" href="vision.html"><b>Видение</b><span>3D</span><small>Проснись в событии и назови его, год и героя.</small></a>
+      <a class="mode" href="dossier.html"><b>Досье</b><span>как на ЕНТ</span><small>Описание и пять вопросов к нему.</small></a>
+      <a class="mode" href="order.html"><b>Что было раньше?</b><span>разминка</span><small>Из двух событий выбери более раннее.</small></a>
+      <a class="mode" href="map.html"><b>Угадай где</b><span>разминка</span><small>Поставь событие на карту.</small></a>
+    </div>
+  </div>
+</section>
+
+<!-- 5. Наша находка -->
+<section class="band find">
+  <div class="wrap split">
+    <div>
+      <h2>Ответа нет в поиске — его знают только люди той эпохи</h2>
+      <p>В «Видении» нельзя выбрать вариант наугад. Чтобы назвать событие, надо поговорить с его участниками: султан скажет, откуда ушли кочевья, певец — о ком поют. Так дата и место запоминаются вместе с людьми, а не отдельной строкой.</p>
+      <p>Все факты сверены с набором данных хакатона: учебники истории Казахстана 5–11 классов и спецификация ЕНТ.</p>
+    </div>
+    <figure class="phone small"><img src="img/step-1-vision.jpg" alt=""></figure>
+  </div>
+</section>
+
+<!-- 6. Команда -->
+<section class="band">
+  <div class="wrap">
+    <h2>Команда</h2>
+    <ul class="team">
+      <li><a href="https://github.com/Jan-ky">Jan-ky</a><small>капитан</small></li>
+      <li><a href="https://github.com/Nuonder">Nuonder</a><small>участник</small></li>
+      <li><a href="https://github.com/aigozynurasul-a11y">aigozynurasul-a11y</a><small>участник</small></li>
+    </ul>
+    <p class="note">Winter Camp, AQL Academy, Атырау, 13 декабря 2026.</p>
+  </div>
+</section>
+
+<!-- 7. Финальный призыв -->
+<section class="hero final">
+  <div class="wrap">
+    <h2>Пять минут — и одна дата останется с тобой</h2>
+    <p class="cta">
+      <a class="btn primary" href="play.html">Играть</a>
+      <a class="btn ghost" href="https://github.com/Jan-ky/history-starter">Код на GitHub</a>
+    </p>
+  </div>
+</section>
+
+<footer class="wrap note">
+  Данные: учебники истории Казахстана и всемирной истории, спецификации ЕНТ (testcenter.kz), Википедия (CC BY-SA), Wikimedia Commons, historical-basemaps (GPL-3.0).
+</footer>
 </html>

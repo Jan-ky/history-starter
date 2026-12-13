@@ -239,8 +239,9 @@ func personBlock() (dBlock, bool) {
 	if len(reigns) > 0 && reigns[0].Title != "" {
 		b.Context = append(b.Context, "Носил титул: "+reigns[0].Title+".")
 	}
-	if p.Place != "" {
-		b.Context = append(b.Context, "Связан с местом: "+mask(p.Place, p.Name)+".")
+	// Место показываем, только если в нём нет имени: «Хан … (… …)» ничего не подсказывает.
+	if p.Place != "" && mask(p.Place, p.Name) == p.Place {
+		b.Context = append(b.Context, "Связан с местом: "+p.Place+".")
 	}
 
 	var names, centuries, places, states []string
