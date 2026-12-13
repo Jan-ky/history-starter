@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Видение · История: стартер</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="vision.css">
+<header><a href="/">История: стартер</a><span id="who"></span></header>
+
+<div id="stage">
+  <canvas id="scene"></canvas>
+  <div id="haze"></div>
+
+  <!-- Верхняя строка: где ты и сколько подсказок -->
+  <div id="hud" hidden>
+    <div class="hud-box">
+      <b id="hud-title">Видение</b>
+      <span class="muted" id="hud-clues">Подсказки: 0</span>
+    </div>
+    <div class="hud-actions">
+      <button class="btn small" id="open-notes">Дәптер</button>
+      <button class="btn small primary" id="open-guess" disabled>Где я?</button>
+    </div>
+  </div>
+
+  <p id="hint" hidden></p>
+
+  <!-- Разговор с персонажем -->
+  <section id="talk" class="panel" hidden>
+    <div class="talk-head">
+      <b id="talk-name"></b>
+      <button class="close" id="talk-close" aria-label="Закрыть">×</button>
+    </div>
+    <p id="talk-text"></p>
+    <div class="stack" id="talk-questions"></div>
+  </section>
+
+  <!-- Дәптер: собранные подсказки -->
+  <section id="notes" class="panel side" hidden>
+    <div class="talk-head">
+      <b>Дәптер — что я узнал</b>
+      <button class="close" id="notes-close" aria-label="Закрыть">×</button>
+    </div>
+    <ol id="notes-list"></ol>
+    <p class="muted" id="notes-empty">Пока пусто. Подойди к людям и спроси, что происходит.</p>
+  </section>
+
+  <!-- Экраны поверх сцены: меню, вопрос «где я», итог -->
+  <section id="screen" class="overlay">
+    <div class="overlay-card" id="screen-body"></div>
+  </section>
+
+  <div id="toast" hidden></div>
+</div>
+
+<script src="app.js"></script>
+<script type="importmap">
+  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+</script>
+<script type="module" src="vision.js"></script>
