@@ -2,14 +2,15 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Досье · История: стартер</title>
-<link rel="stylesheet" href="style.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
+<title>Досье · Видение</title>
+<link rel="stylesheet" href="style.css?v=3">
+<header><a href="/">Видение</a><span id="who"></span></header>
 <main>
+  <span class="eyebrow">Как на ЕНТ · контекстный блок</span>
   <h1>Досье</h1>
   <p class="muted">Как контекстный блок на ЕНТ: прочитай описание и ответь на пять вопросов. 10 очков за верный ответ.</p>
-  <p class="muted" id="kind"></p>
-  <div class="context" id="context"></div>
+  <p class="muted" id="kind">Загружаю досье…</p>
+  <div class="context" id="context"><p class="muted">Подбираю исторический блок…</p></div>
   <div id="questions"></div>
   <div class="result" id="result" hidden></div>
   <p><button class="btn primary" id="next" hidden>Новое досье</button></p>
@@ -22,7 +23,7 @@
     </table>
   </section>
 </main>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script>
   requireName();
   const kind = document.getElementById('kind');
@@ -127,6 +128,6 @@
 
   next.addEventListener('click', () => { load(true); window.scrollTo(0, 0); });
   load(false);
-  setInterval(() => load(false), 3000); // второе устройство подтягивает ответы раз в три секунды
+  poll(() => load(false), 3000); // второе устройство подтягивает ответы раз в три секунды
 </script>
 </html>

@@ -2,58 +2,99 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Играть · История: стартер</title>
-<link rel="stylesheet" href="style.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
+<meta name="theme-color" content="#120e22">
+<title>Играть · Видение</title>
+<link rel="stylesheet" href="style.css?v=3">
+<style>
+  .hello { display: grid; gap: 10px; padding: 20px; border-radius: 20px; background: linear-gradient(160deg, #2e2366, #1b1530); border: 1px solid #4a3d7e; box-shadow: var(--shadow); }
+  .hello label { font-weight: 700; }
+  .hello.ok input { border-color: var(--ok); }
+  .hello .hint { font-size: 14px; color: var(--muted); margin: 0; }
+  .hello.shake { animation: shake .35s; }
+  @keyframes shake { 25% { transform: translateX(-6px); } 75% { transform: translateX(6px); } }
+  .games { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .game { position: relative; display: grid; gap: 6px; align-content: start; min-height: 150px; padding: 18px; border-radius: 18px; text-decoration: none; color: var(--ink); background: var(--panel); border: 1px solid var(--line); transition: transform .15s, border-color .15s, background .15s; }
+  .game:hover { transform: translateY(-3px); border-color: var(--gold); background: var(--panel-2); }
+  .game i { font-style: normal; font-size: 32px; line-height: 1; }
+  .game b { font-size: 18px; }
+  .game small { color: var(--muted); font-size: 14px; line-height: 1.4; }
+  .game em { position: absolute; top: 14px; right: 14px; font-style: normal; font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; padding: 3px 8px; border-radius: 999px; background: rgba(230, 191, 99, .16); color: var(--gold-2); }
+  .game.hot { grid-column: 1 / -1; min-height: 0; padding: 22px; background: linear-gradient(135deg, #43318a, #241c40 70%); border-color: #6a58b8; }
+  .game.hot b { font-size: 22px; }
+  .rank { width: 44px; color: var(--muted); font-weight: 800; }
+  tr.me td { background: rgba(230, 191, 99, .1); }
+  tr.me td:nth-child(2) { color: var(--gold-2); font-weight: 800; }
+  @media (max-width: 420px) { .games { grid-template-columns: minmax(0, 1fr); } }
+</style>
+<header><a href="/">Видение</a><span id="who"></span></header>
 <main>
-  <h1>История Казахстана: сыграем?</h1>
-  <p class="muted">Четыре игры по истории. Очки хранит сервер, поэтому таблица одна на всех.</p>
+  <span class="eyebrow">История Казахстана · ЕНТ</span>
+  <h1>Во что сыграем?</h1>
 
-  <h2>Как тебя зовут</h2>
-  <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" autocomplete="off">
+  <div class="hello" id="hello">
+    <label for="name">Как тебя зовут?</label>
+    <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" autocomplete="off" enterkeyhint="done">
+    <p class="hint" id="hint">Без регистрации. С этим именем можно играть с телефона и ноутбука — прогресс общий.</p>
+  </div>
 
-  <h2>Игры</h2>
-  <div class="stack">
-    <a class="btn card" href="order.html">Что было раньше?<small>Два события. Выбери то, что случилось раньше. 10 очков за верный ответ.</small></a>
-    <a class="btn card" href="map.html">Угадай где<small>Событие без подсказок. Поставь точку на карте. До 100 очков за точность.</small></a>
-    <a class="btn card" href="vision.html">Видение (3D)<small>Ты проваливаешься в прошлое. Расспроси людей вокруг и назови событие, год и героя.</small></a>
-    <a class="btn card" href="dossier.html">Досье<small>Контекстный блок, как на ЕНТ: описание без имени и даты и пять вопросов к нему. 10 очков за верный ответ.</small></a>
+  <h2>Режимы</h2>
+  <div class="games">
+    <a class="game hot" href="vision.html"><em>главное</em><i>🌄</i><b>Видение · 3D</b><small>Ты проваливаешься в прошлое. Расспроси людей вокруг и назови событие, год и героя.</small></a>
+    <a class="game" href="dossier.html"><em>как на ЕНТ</em><i>📜</i><b>Досье</b><small>Описание без имени и даты и пять вопросов к нему.</small></a>
+    <a class="game" href="order.html"><em>разминка</em><i>⏳</i><b>Что было раньше?</b><small>Из двух событий выбери более раннее.</small></a>
+    <a class="game" href="map.html"><em>разминка</em><i>🗺️</i><b>Угадай где</b><small>Поставь событие на карту. До 100 очков.</small></a>
   </div>
 
   <h2>Таблица лидеров</h2>
   <table>
-    <thead><tr><th>Игрок</th><th class="num">Ответов</th><th class="num">Очки</th></tr></thead>
-    <tbody id="board"><tr><td colspan="3" class="muted">Пока пусто</td></tr></tbody>
+    <thead><tr><th class="rank">#</th><th>Игрок</th><th class="num">Ответов</th><th class="num">Очки</th></tr></thead>
+    <tbody id="board"><tr><td colspan="4" class="muted">Пока пусто — стань первым</td></tr></tbody>
   </table>
 </main>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script>
   const input = document.getElementById('name');
-  input.value = playerName();
-  input.addEventListener('input', () => localStorage.setItem('player.name', input.value.trim()));
+  const hello = document.getElementById('hello');
+  const who = document.getElementById('who');
+  function mark() {
+    hello.classList.toggle('ok', !!playerName());
+    who.textContent = playerName();
+  }
+  input.value = playerName(); if (new URLSearchParams(location.search).has('needName') && !playerName()) { document.getElementById('name-hint').hidden = false; input.focus(); }
+  mark();
+  input.addEventListener('input', () => { localStorage.setItem('player.name', input.value.trim()); if (input.value.trim()) document.getElementById('name-hint').hidden = true; mark(); });
 
   // Игры открываем только с именем.
-  document.querySelectorAll('a.card').forEach((link) => link.addEventListener('click', (event) => {
-    if (!playerName()) { event.preventDefault(); input.focus(); }
+  document.querySelectorAll('a.game').forEach((link) => link.addEventListener('click', (event) => {
+    if (playerName()) return;
+    event.preventDefault();
+    document.getElementById('hint').textContent = 'Сначала впиши имя — так сервер сохранит твои очки.';
+    hello.classList.remove('shake'); void hello.offsetWidth; hello.classList.add('shake');
+    input.focus();
   }));
 
+  let last = '';
   async function showBoard() {
     const rows = await getJSON('/api/leaderboard');
+    const key = JSON.stringify(rows);
+    if (rows.length === 0 || key === last) return; // перерисовываем, только если что-то изменилось
+    last = key;
     const body = document.getElementById('board');
-    if (rows.length === 0) return;
     body.textContent = '';
-    for (const row of rows) {
+    rows.forEach((row, i) => {
       const tr = document.createElement('tr');
-      for (const [value, cls] of [[row.name, ''], [row.answers, 'num'], [row.points, 'num']]) {
+      if (row.name === playerName()) tr.className = 'me';
+      const medal = ['🥇', '🥈', '🥉'][i] || String(i + 1);
+      for (const [value, cls] of [[medal, 'rank'], [row.name, ''], [row.answers, 'num'], [row.points, 'num']]) {
         const td = document.createElement('td');
         td.textContent = value; // textContent, а не innerHTML: имя игрока не станет кодом страницы
         td.className = cls;
         tr.append(td);
       }
       body.append(tr);
-    }
+    });
   }
   showBoard();
-  setInterval(showBoard, 3000); // таблица обновляется сама раз в три секунды
+  poll(showBoard, 3000); // таблица обновляется сама, пока страница открыта
 </script>
 </html>

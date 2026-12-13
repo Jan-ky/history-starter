@@ -21,6 +21,7 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
+	"regexp"
 	"strings"
 	"unicode"
 
@@ -216,6 +217,8 @@ func mask(text, secret string) string {
 	return text
 }
 
+var yearRe = regexp.MustCompile(`\b\d{3,4}\b`)
+func maskDates(t, d string) string { if d != "" { t = mask(t, d) }; return yearRe.ReplaceAllString(t, "…") }
 func topicName(n int) string { return dTopics[n].Name }
 
 func firstTopic(ts []int) int {
@@ -235,13 +238,13 @@ func personBlock() (dBlock, bool) {
 		return dBlock{}, false
 	}
 	b := dBlock{Kind: "Историческая личность", Topic: t}
-	b.Context = append(b.Context, "Этот человек: "+mask(p.Role, p.Name)+".")
+	b.Context = append(b.Context, "Этот человек: "+maskDates(mask(p.Role, p.Name), "")+".")
 	reigns := dReigns[p.ID]
 	if len(reigns) > 0 && reigns[0].Title != "" {
-		b.Context = append(b.Context, "Носил титул: "+reigns[0].Title+".")
+		b.Context = append(b.Context, "Носил титул: "+mask(mask(reigns[0].Title, p.Name), reigns[0].State)+".")
 	}
 	// Место показываем, только если в нём нет имени: «Хан … (… …)» ничего не подсказывает.
-	if p.Place != "" && mask(p.Place, p.Name) == p.Place {
+	if len(reigns) > 0 && p.Place != "" && mask(p.Place, p.Name) == p.Place {
 		b.Context = append(b.Context, "Связан с местом: "+p.Place+".")
 	}
 
@@ -302,7 +305,7 @@ func eventBlock() (dBlock, bool) {
 		return dBlock{}, false
 	}
 	b := dBlock{Kind: "Историческое событие", Topic: t}
-	b.Context = append(b.Context, mask(e.Text, e.Title))
+	b.Context = append(b.Context, mask(maskDates(mask(e.Text, e.Title), e.DateLabel), e.Place))
 	if e.Kind != "" {
 		b.Context = append(b.Context, "Тип события: "+strings.ToLower(e.Kind)+".")
 	}

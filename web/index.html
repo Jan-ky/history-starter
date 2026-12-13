@@ -4,8 +4,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Видение · история Казахстана к ЕНТ</title>
 <meta name="description" content="Проснись в прошлом Казахстана, расспроси людей и узнай эпоху по описанию — так, как спрашивает ЕНТ.">
-<link rel="stylesheet" href="style.css">
-<link rel="stylesheet" href="landing.css">
+<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="landing.css?v=3">
 
 <header class="land-head">
   <a href="/">Видение</a>
@@ -19,12 +19,13 @@
 <section class="hero">
   <div class="wrap hero-grid">
     <div>
-      <h1>Проснись в прошлом Казахстана</h1>
+      <span class="eyebrow">История Казахстана · подготовка к ЕНТ</span>
+      <h1>Проснись в <em>прошлом</em> Казахстана</h1>
       <p class="pitch">Расспроси людей той эпохи, узнай событие, год и героя — так же, как спрашивает ЕНТ.</p>
-      <p class="cta"><a class="btn primary" href="play.html">Играть</a></p>
-      <p class="note">Бесплатно, в браузере, на телефоне. Без регистрации: только имя.</p>
+      <p class="cta"><a class="btn primary" href="play.html">Играть бесплатно</a><a class="btn ghost" href="#how">Как это работает</a></p>
+      <ul class="facts"><li>📱 с телефона</li><li>⏱ 5 минут на заход</li><li>🔓 без регистрации</li></ul>
     </div>
-    <figure class="phone"><img src="img/step-1-vision.jpg" alt="3D-сцена: аул у реки, люди в халатах у костра, над ними знаки вопроса"></figure>
+    <figure class="phone"><img fetchpriority="high" width="310" height="551" src="img/step-1-vision.jpg" alt="3D-сцена: аул у реки, люди в халатах у костра, над ними знаки вопроса"></figure>
   </div>
 </section>
 
@@ -52,17 +53,17 @@
     <h2>Как это работает</h2>
     <ol class="steps">
       <li>
-        <img src="img/step-1-vision.jpg" alt="3D-сцена видения">
+        <img loading="lazy" decoding="async" width="300" height="375" src="img/step-1-vision.jpg" alt="3D-сцена видения">
         <h3>Попади в прошлое</h3>
         <p>Ты в 3D-сцене и не знаешь, где ты. Подойди к людям и расспроси их — подсказки ложатся в дәптер.</p>
       </li>
       <li>
-        <img src="img/step-2-dossier.jpg" alt="Досье: описание человека без имени и вопросы">
+        <img loading="lazy" decoding="async" width="300" height="375" src="img/step-2-dossier.jpg" alt="Досье: описание человека без имени и вопросы">
         <h3>Узнай эпоху по описанию</h3>
         <p>Досье — как контекстный блок ЕНТ: описание без имени и даты и пять вопросов. Кто, когда, где, какая тема.</p>
       </li>
       <li>
-        <img src="img/step-3-remember.jpg" alt="Итог досье: «Запомни» и слабые темы ЕНТ">
+        <img loading="lazy" decoding="async" width="300" height="375" src="img/step-3-remember.jpg" alt="Итог досье: «Запомни» и слабые темы ЕНТ">
         <h3>Запомни и подтяни слабое</h3>
         <p>В конце — одна строка «Запомни»: дата, место, герой. И список тем ЕНТ, где ты ошибаешься чаще всего.</p>
       </li>
@@ -75,10 +76,10 @@
   <div class="wrap">
     <h2>Режимы</h2>
     <div class="modes">
-      <a class="mode" href="vision.html"><b>Видение</b><span>3D</span><small>Проснись в событии и назови его, год и героя.</small></a>
-      <a class="mode" href="dossier.html"><b>Досье</b><span>как на ЕНТ</span><small>Описание и пять вопросов к нему.</small></a>
-      <a class="mode" href="order.html"><b>Что было раньше?</b><span>разминка</span><small>Из двух событий выбери более раннее.</small></a>
-      <a class="mode" href="map.html"><b>Угадай где</b><span>разминка</span><small>Поставь событие на карту.</small></a>
+      <a class="mode hot" href="vision.html"><i>🌄</i><b>Видение</b><span>3D</span><small>Проснись в событии и назови его, год и героя.</small></a>
+      <a class="mode" href="dossier.html"><i>📜</i><b>Досье</b><span>как на ЕНТ</span><small>Описание и пять вопросов к нему.</small></a>
+      <a class="mode" href="order.html"><i>⏳</i><b>Что было раньше?</b><span>разминка</span><small>Из двух событий выбери более раннее.</small></a>
+      <a class="mode" href="map.html"><i>🗺️</i><b>Угадай где</b><span>разминка</span><small>Поставь событие на карту.</small></a>
     </div>
   </div>
 </section>
@@ -91,7 +92,7 @@
       <p>В «Видении» нельзя выбрать вариант наугад. Чтобы назвать событие, надо поговорить с его участниками: султан скажет, откуда ушли кочевья, певец — о ком поют. Так дата и место запоминаются вместе с людьми, а не отдельной строкой.</p>
       <p>Все факты сверены с набором данных хакатона: учебники истории Казахстана 5–11 классов и спецификация ЕНТ.</p>
     </div>
-    <figure class="phone small"><img src="img/step-1-vision.jpg" alt=""></figure>
+    <figure class="phone small"><img loading="lazy" decoding="async" width="300" height="375" src="img/step-1-vision.jpg" alt=""></figure>
   </div>
 </section>
 
@@ -100,9 +101,9 @@
   <div class="wrap">
     <h2>Команда</h2>
     <ul class="team">
-      <li><a href="https://github.com/Jan-ky">Jan-ky</a><small>капитан</small></li>
-      <li><a href="https://github.com/Nuonder">Nuonder</a><small>участник</small></li>
-      <li><a href="https://github.com/aigozynurasul-a11y">aigozynurasul-a11y</a><small>участник</small></li>
+      <li data-i="J"><div><a href="https://github.com/Jan-ky">Jan-ky</a><small>капитан</small></div></li>
+      <li data-i="N"><div><a href="https://github.com/Nuonder">Nuonder</a><small>участник</small></div></li>
+      <li data-i="A"><div><a href="https://github.com/aigozynurasul-a11y">aigozynurasul-a11y</a><small>участник</small></div></li>
     </ul>
     <p class="note">Winter Camp, AQL Academy, Атырау, 13 декабря 2026.</p>
   </div>
@@ -113,7 +114,7 @@
   <div class="wrap">
     <h2>Пять минут — и одна дата останется с тобой</h2>
     <p class="cta">
-      <a class="btn primary" href="play.html">Играть</a>
+      <a class="btn primary" href="play.html">Начать играть</a>
       <a class="btn ghost" href="https://github.com/Jan-ky/history-starter">Код на GitHub</a>
     </p>
   </div>

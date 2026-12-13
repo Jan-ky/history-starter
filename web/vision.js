@@ -5,7 +5,7 @@
 //  2. Машина времени: шкала всех событий Казахстана (с сервера, /api/vision/events).
 //     Можно перенестись в любой год: мир меняется по эпохе, шежіреші рассказывает о событии.
 import * as THREE from 'three';
-import { VISIONS, UI, ERAS, eraOf } from './vision-data.js';
+import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=3';
 
 requireName(); // из app.js: без имени — в меню игр
 
@@ -38,10 +38,14 @@ const machineEl = $('machine'), screen = $('screen'), screenBody = $('screen-bod
 const guessBtn = $('open-guess');
 
 // ---------- Three.js ----------
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+// Скорость: на телефонах и слабых ноутбуках меньше пикселей, проще тени, меньше травы.
+const MOBILE = matchMedia('(pointer: coarse)').matches || innerWidth < 700;
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !MOBILE && devicePixelRatio <= 1, powerPreference: 'high-performance' });
+let pixelRatio = MOBILE ? 1 : Math.min(devicePixelRatio, 1.5);
+renderer.setPixelRatio(pixelRatio);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.shadowMap.autoUpdate = false; // тени пересчитываем не каждый кадр (см. frame)
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
@@ -133,13 +137,13 @@ function buildWorld(cfg) {
   const sun = new THREE.DirectionalLight(time === 'evening' ? '#ffc18a' : '#fff2d6', w.sun * (time === 'overcast' ? 0.7 : 1));
   sun.position.copy(sunDir).multiplyScalar(60);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(MOBILE ? 512 : 1024, MOBILE ? 512 : 1024);
   Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 150 });
   sun.shadow.bias = -0.0005;
   world.add(sun);
 
   // земля с пятнами цвета и холмами вдали
-  const geo = new THREE.PlaneGeometry(460, 460, 120, 120).rotateX(-Math.PI / 2);
+  const geo = new THREE.PlaneGeometry(460, 460, 72, 72).rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = [];
   const c1 = new THREE.Color(w.ground[0]), c2 = new THREE.Color(w.ground[1]), c = new THREE.Color();
   for (let i = 0; i < pos.count; i++) {
@@ -185,9 +189,10 @@ function buildWorld(cfg) {
 
   // трава
   const tuft = new THREE.ConeGeometry(0.07, 0.35, 4);
-  const grass = new THREE.InstancedMesh(tuft, mat(w.grass), 1100);
+  const tufts = MOBILE ? 350 : 700;
+  const grass = new THREE.InstancedMesh(tuft, mat(w.grass), tufts);
   const m4 = new THREE.Matrix4();
-  for (let i = 0; i < 1100; i++) {
+  for (let i = 0; i < tufts; i++) {
     const a = Math.random() * Math.PI * 2, r = 2 + Math.sqrt(Math.random()) * 60;
     const x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.6 + Math.random() * 0.9;
     m4.makeScale(s, s, s).setPosition(x, groundH(x, z) + 0.15 * s, z);
@@ -208,7 +213,14 @@ function buildWorld(cfg) {
   cfg.npcs.forEach((d) => makeNpc(d, cfg.start));
   addMotes(w.mote, w.snow);
 
-  world.traverse((o) => { if (o.isMesh && o !== ground && o !== sky && !o.userData.noShadow) { o.castShadow = true; o.receiveShadow = true; } });
+  // тени отбрасывают и принимают только крупные предметы: мелкие детали (глаза, пуговицы) — без теней
+  world.traverse((o) => {
+    if (!o.isMesh || o === ground || o === sky || o.userData.noShadow || o.isInstancedMesh) return;
+    if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
+    const r = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z);
+    if (r > 0.45) { o.castShadow = true; o.receiveShadow = r > 1.5; }
+  });
+  renderer.shadowMap.needsUpdate = true;
 }
 
 function windowTex(wall, rows, cols, glass) {
@@ -548,7 +560,7 @@ function animal(p, camel) {
 }
 
 function addMotes(color, snow) {
-  const n = snow ? 600 : 260, arr = new Float32Array(n * 3);
+  const n = Math.round((snow ? 600 : 260) * (MOBILE ? 0.5 : 1)), arr = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
     const a = Math.random() * Math.PI * 2, r = Math.random() * 26;
     arr.set([Math.cos(a) * r, 0.3 + Math.random() * 8, Math.sin(a) * r], i * 3);
@@ -961,11 +973,25 @@ function collide() {
 // ---------- Кадр ----------
 const clock = new THREE.Clock();
 let walkPhase = 0;
+let frameNo = 0, slow = 0;
 function frame() {
-  const dt = Math.min(clock.getDelta(), 0.05), time = clock.elapsedTime;
-  update(dt, time);
-  renderer.render(scene, camera);
   requestAnimationFrame(frame);
+  if (document.hidden) return;
+  const raw = clock.getDelta(), dt = Math.min(raw, 0.05), time = clock.elapsedTime;
+  frameNo++;
+  // в меню и за экранами сцена — только фон: рисуем через кадр
+  if ((state.mode === 'menu' || state.mode === 'guess' || state.mode === 'browse') && frameNo % 2) return;
+  update(dt, time);
+  if (frameNo % 3 === 0) renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, camera);
+  // если кадры долго дольше 45 мс (меньше ~22 FPS) — снижаем разрешение, но не ниже 0.75
+  slow = raw > 0.045 && raw < 0.5 ? slow + raw : Math.max(0, slow - raw * 0.5);
+  if (slow > 2 && pixelRatio > 0.75) {
+    pixelRatio = Math.max(0.75, pixelRatio - 0.25);
+    renderer.setPixelRatio(pixelRatio);
+    resize();
+    slow = 0;
+  }
 }
 
 function update(dt, time) {

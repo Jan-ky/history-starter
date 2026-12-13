@@ -2,11 +2,11 @@
 <html lang="ru">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Угадай где · История: стартер</title>
-<link rel="stylesheet" href="style.css">
+<title>Угадай где · Видение</title>
+<link rel="stylesheet" href="style.css?v=3">
 <!-- Leaflet — библиотека карт. Грузится из интернета, как и сама карта. -->
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-<header><a href="/">История: стартер</a><span id="who"></span></header>
+<header><a href="/">Видение</a><span id="who"></span></header>
 <main>
   <p class="muted" id="date"></p>
   <h1 id="title">Загружаю вопрос…</h1>
@@ -16,7 +16,7 @@
   <p><button class="btn primary" id="next" hidden>Дальше</button></p>
 </main>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="app.js"></script>
+<script src="app.js?v=3"></script>
 <script>
   requireName();
   const result = document.getElementById('result');
@@ -50,9 +50,9 @@
 
     // Точка игрока, настоящее место и линия между ними.
     const truth = [res.lat, res.lng];
-    L.circleMarker(guess, { radius: 8, color: '#16161a' }).addTo(drawn);
-    L.circleMarker(truth, { radius: 9, color: '#2b44e7', fillOpacity: 0.9 }).addTo(drawn).bindTooltip(res.place, { permanent: true });
-    L.polyline([guess, truth], { color: '#2b44e7', dashArray: '6 8' }).addTo(drawn);
+    L.circleMarker(guess, { radius: 8, color: '#f3efff' }).addTo(drawn);
+    L.circleMarker(truth, { radius: 9, color: '#e6bf63', fillOpacity: 0.9 }).addTo(drawn).bindTooltip(res.place, { permanent: true });
+    L.polyline([guess, truth], { color: '#e6bf63', dashArray: '6 8' }).addTo(drawn);
     map.fitBounds(L.latLngBounds([guess, truth]).pad(0.4));
 
     result.textContent = '';
