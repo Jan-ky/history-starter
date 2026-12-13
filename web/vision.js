@@ -5,7 +5,8 @@
 //  2. Машина времени: шкала всех событий Казахстана (с сервера, /api/vision/events).
 //     Можно перенестись в любой год: мир меняется по эпохе, шежіреші рассказывает о событии.
 import * as THREE from 'three';
-import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=12';
+import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=13';
+import { loadPack, addPack, animatePerson } from './vision-hd.js?v=3';
 
 requireName(); // из app.js: без имени — в меню игр
 
@@ -53,8 +54,12 @@ renderer.shadowMap.autoUpdate = false; // тени пересчитываем н
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 const scene = new THREE.Scene();
+// для замеров скорости: vision.html#debug
+if (location.hash === '#debug') window.__vision = { renderer, scene: null, camera: null };
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 600);
 camera.rotation.order = 'YXZ';
+
+if (window.__vision) Object.assign(window.__vision, { scene, camera });
 
 function resize() {
   const w = canvas.clientWidth, h = canvas.clientHeight;
@@ -89,9 +94,11 @@ function canvasTex(key, w, h, draw) {
 
 // ---------- Состояние ----------
 const state = { mode: 'menu', index: 0, v: null, kind: 'story', ev: null, clues: [], known: new Set(), asked: new Set(), mistakes: 0, talk: null, unlockedToast: false };
-const player = { pos: new THREE.Vector3(0, 0, 10), yaw: 0, pitch: -0.04, auto: null };
+const player = { pos: new THREE.Vector3(0, 0, 10), y: 0, vel: new THREE.Vector2(), yaw: 0, pitch: -0.04, auto: null };
 let world = null, npcs = [], obstacles = [], ticks = [], ground = null, hills = 1, snowy = false;
 let events = [], machineIndex = 0;
+// HD-сцена (модели из Blender): высота земли, граница прогулки и покадровая анимация света.
+let heightAt = groundH, walkLimit = 26, hdTick = null;
 
 // ---------- Мир ----------
 function noise(x, z) { return Math.sin(x * 0.13 + Math.sin(z * 0.07) * 2) * 0.5 + Math.sin(z * 0.11 + x * 0.05) * 0.5; }
@@ -106,11 +113,15 @@ function groundH(x, z) {
 function buildWorld(cfg) {
   if (world) {
     scene.remove(world);
-    world.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+    // модели HD-сцены остаются в памяти: при следующем входе их не нужно грузить заново
+    world.traverse((o) => { if (o.geometry && !o.userData.pack) o.geometry.dispose(); });
   }
   world = new THREE.Group();
   scene.add(world);
   npcs = []; obstacles = []; ticks = [];
+  scene.background = null; scene.environment = null;
+  heightAt = groundH; walkLimit = 26; hdTick = null;
+  if (cfg.hdPack) return buildHdWorld(cfg);
   const w = cfg.world;
   hills = w.hills ?? 1;
   snowy = !!w.snow;
@@ -225,6 +236,37 @@ function buildWorld(cfg) {
     if (r > 0.45) { o.castShadow = true; o.receiveShadow = r > 1.5; }
   });
   renderer.shadowMap.needsUpdate = true;
+}
+
+function buildHdWorld(cfg) {
+  const hd = addPack(cfg.hdPack, { world, scene, renderer, mobile: MOBILE });
+  heightAt = hd.heightAt;
+  ground = hd.ground;
+  obstacles.push(...hd.obstacles);
+  walkLimit = cfg.hd.limit || 28;
+  hdTick = hd.tick;
+  cfg.npcs.forEach((d) => (hd.people[d.id] ? makeHdNpc(d, hd.people[d.id], cfg) : makeNpc(d, cfg.start)));
+  renderer.shadowMap.needsUpdate = true;
+}
+
+// Человек из Blender: свой скелет, смотрит на ученика, говорит руками.
+function makeHdNpc(d, p, cfg) {
+  const g = p.holder;
+  // стоят вполоборота к тому месту, откуда приходит ученик
+  const fx = (cfg.hd.face?.x ?? cfg.start.x * 0.5) - d.x, fz = (cfg.hd.face?.z ?? cfg.start.z * 0.5) - d.z;
+  g.position.set(d.x, heightAt(d.x, d.z), d.z);
+  g.rotation.set(0, Math.atan2(fx, fz), 0);
+  if (p.label) g.remove(p.label);
+  const label = makeLabel();
+  label.position.y = p.height + 0.45;
+  g.add(label);
+  p.label = label;
+  world.add(g);
+  const n = { d, g, head: null, label, arms: null, base: g.rotation.y, phase: Math.random() * 6, hd: p, look: 0, talk: 0 };
+  g.traverse((m) => { m.userData.npc = n; });
+  npcs.push(n);
+  obstacles.push({ x: d.x, z: d.z, r: 0.5 });
+  drawLabel(n);
 }
 
 function windowTex(wall, rows, cols, glass) {
@@ -1003,7 +1045,7 @@ function collide() {
     const dx = player.pos.x - o.x, dz = player.pos.z - o.z, d = Math.hypot(dx, dz), min = o.r + 0.35;
     if (d < min && d > 0.0001) { player.pos.x = o.x + (dx / d) * min; player.pos.z = o.z + (dz / d) * min; }
   }
-  const r = Math.hypot(player.pos.x, player.pos.z), lim = 26;
+  const r = Math.hypot(player.pos.x, player.pos.z), lim = walkLimit;
   if (r > lim) { player.pos.x *= lim / r; player.pos.z *= lim / r; }
 }
 
@@ -1036,17 +1078,24 @@ function update(dt, time) {
   if (state.mode === 'menu') player.yaw += dt * 0.06;
 
   if (state.mode === 'play') {
-    const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0);
-    const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0);
+    const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0) - joy.y;
+    const s = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + joy.x;
     const turn = (keys.has('ArrowLeft') ? 1 : 0) - (keys.has('ArrowRight') ? 1 : 0);
     player.yaw += turn * dt * 1.8;
     const speed = keys.has('ShiftLeft') || keys.has('ShiftRight') ? 7 : 4.2;
-    if (f || s) {
-      player.auto = null;
-      const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), len = Math.hypot(f, s);
-      player.pos.x += ((fx * f + Math.cos(player.yaw) * s) / len) * speed * dt;
-      player.pos.z += ((fz * f - Math.sin(player.yaw) * s) / len) * speed * dt;
-      moving = true;
+    // Скорость набирается и гасится плавно: шаг не «дёргается» при нажатии и отпускании.
+    const len = Math.hypot(f, s), k = Math.min(1, dt * (len ? 9 : 12));
+    const want = len ? Math.min(1, len) * speed : 0;
+    const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    const vx = len ? ((fx * f + Math.cos(player.yaw) * s) / len) * want : 0;
+    const vz = len ? ((fz * f - Math.sin(player.yaw) * s) / len) * want : 0;
+    player.vel.x += (vx - player.vel.x) * k;
+    player.vel.y += (vz - player.vel.y) * k;
+    if (len) player.auto = null;
+    if (len || player.vel.lengthSq() > 0.01) {
+      player.pos.x += player.vel.x * dt;
+      player.pos.z += player.vel.y * dt;
+      moving = player.vel.lengthSq() > 0.5;
     } else if (player.auto) {
       const a = player.auto, dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz);
       const npcDist = a.npc ? Math.hypot(a.npc.d.x - player.pos.x, a.npc.d.z - player.pos.z) : Infinity;
@@ -1079,12 +1128,13 @@ function update(dt, time) {
   }
 
   walkPhase += moving ? dt * 9 : 0;
-  camera.position.set(player.pos.x, 1.62 + (moving ? Math.sin(walkPhase) * 0.04 : 0), player.pos.z);
+  player.y += (heightAt(player.pos.x, player.pos.z) - player.y) * Math.min(1, dt * 10);
+  camera.position.set(player.pos.x, player.y + 1.62 + (moving ? Math.sin(walkPhase) * 0.035 : 0), player.pos.z);
   camera.rotation.y = player.yaw;
   camera.rotation.x = player.pitch;
 
   for (const n of npcs) {
-    n.g.position.y = Math.sin(time * 1.6 + n.phase) * 0.012;
+    if (!n.hd) n.g.position.y = Math.sin(time * 1.6 + n.phase) * 0.012;
     const dx = player.pos.x - n.d.x, dz = player.pos.z - n.d.z, d = Math.hypot(dx, dz);
     const talking = state.talk === n;
     if (talking) n.g.rotation.y = lerpAngle(n.g.rotation.y, Math.atan2(dx, dz), Math.min(1, dt * 3));
@@ -1095,9 +1145,17 @@ function update(dt, time) {
       look = Math.atan2(Math.sin(look), Math.cos(look));
       look = Math.max(-1, Math.min(1, look));
     }
+    if (n.hd) {
+      n.look += (look - n.look) * Math.min(1, dt * 4);
+      n.talk += ((talking ? 1 : 0) - n.talk) * Math.min(1, dt * 3);
+      animatePerson(n.hd, time, n.phase, n.look, talking, n.talk);
+      continue;
+    }
     n.head.rotation.y += (look - n.head.rotation.y) * Math.min(1, dt * 4);
     if (talking) n.arms[0].rotation.z = -0.16 - Math.max(0, Math.sin(time * 5)) * 0.25;
   }
+  hdTick?.(time, player.pos);
+  joyEl.hidden = !(MOBILE && state.mode === 'play');
   for (const f of ticks) f(time, dt);
 }
 
@@ -1281,6 +1339,17 @@ function newRun() {
 
 function showMenu() {
   renderMenu();
+  // Пока ученик читает меню, модели первого видения загружаются; потом аул становится фоном.
+  const v0 = VISIONS[0];
+  if (v0.hd && !world.userData.hd) {
+    loadPack(v0.hd.pack).then((pk) => {
+      if (state.mode !== 'menu') return;
+      buildWorld({ ...v0, hdPack: pk });
+      world.userData.hd = true;
+      player.pos.set(0, 0, 4);
+      player.y = heightAt(0, 4);
+    }).catch(() => {});
+  }
   loadBests().then(() => { if (state.mode === 'menu' && !state.resultShown) renderMenu(); });
 }
 
@@ -1315,18 +1384,66 @@ function travel(cfg, after) {
   screen.hidden = true;
   talkEl.hidden = true; notesEl.hidden = true; machineEl.hidden = true;
   state.mode = 'entering';
-  setTimeout(() => {
-    buildWorld(cfg);
-    player.pos.set(cfg.start.x, 0, cfg.start.z);
-    player.yaw = 0.35; // люди — слева от взгляда
+  const wait = new Promise((ok) => setTimeout(ok, 900));
+  Promise.all([withPack(cfg), wait]).then(([c]) => {
+    hideLoading();
+    buildWorld(c);
+    player.pos.set(c.start.x, 0, c.start.z);
+    player.y = heightAt(c.start.x, c.start.z);
+    player.vel.set(0, 0);
+    player.yaw = c.hdPack ? c.hd.yaw ?? 0 : 0.35; // в простых сценах люди — слева от взгляда
     player.pitch = -0.04;
     player.auto = null;
     after();
     hud.hidden = false;
     state.mode = 'play';
-    requestAnimationFrame(() => { canvas.classList.remove('dream'); haze.className = 'soft'; });
-    setTimeout(() => toast(t('peopleLeft')), 1800);
-  }, 900);
+    // в HD-сцене фиолетовую дымку снимаем совсем: она гасит настоящее небо
+    requestAnimationFrame(() => { canvas.classList.remove('dream'); haze.className = c.hdPack ? '' : 'soft'; });
+    setTimeout(() => toast(t(c.hdPack ? 'peopleAhead' : 'peopleLeft')), 1800);
+  });
+}
+
+// Модели видения: загружаются один раз (≈9 МБ), дальше берутся из памяти.
+// Если сеть подвела — видение открывается в простой графике, играть можно.
+function withPack(cfg) {
+  if (!cfg.hd) return Promise.resolve(cfg);
+  return loadPack(cfg.hd.pack, showLoading)
+    .then((pk) => ({ ...cfg, hdPack: pk }))
+    .catch(() => { hideLoading(); setTimeout(() => toast(t('loadFail')), 1200); return cfg; });
+}
+const loadingEl = $('loading');
+function showLoading(p) {
+  if (state.mode !== 'entering') return;
+  loadingEl.hidden = false;
+  loadingEl.querySelector('span').textContent = t('loading', { p: Math.round(p * 100) });
+  loadingEl.querySelector('i').style.width = `${Math.round(p * 100)}%`;
+}
+function hideLoading() { loadingEl.hidden = true; }
+
+// ---------- Джойстик на телефоне ----------
+const joyEl = $('joy'), joyKnob = joyEl.querySelector('i');
+const joy = { x: 0, y: 0, id: null };
+joyEl.addEventListener('pointerdown', (e) => {
+  joy.id = e.pointerId;
+  try { joyEl.setPointerCapture(e.pointerId); } catch { /* палец уже ушёл */ }
+  moveJoy(e);
+});
+joyEl.addEventListener('pointermove', (e) => { if (e.pointerId === joy.id) moveJoy(e); });
+for (const ev of ['pointerup', 'pointercancel']) {
+  joyEl.addEventListener(ev, (e) => {
+    if (e.pointerId !== joy.id) return;
+    joy.id = null; joy.x = 0; joy.y = 0;
+    joyKnob.style.transform = '';
+  });
+}
+function moveJoy(e) {
+  const r = joyEl.getBoundingClientRect(), R = r.width / 2;
+  let dx = (e.clientX - r.left - R) / R, dy = (e.clientY - r.top - R) / R;
+  const d = Math.hypot(dx, dy);
+  if (d > 1) { dx /= d; dy /= d; }
+  joy.x = Math.abs(dx) < 0.12 ? 0 : dx;
+  joy.y = Math.abs(dy) < 0.12 ? 0 : dy;
+  joyKnob.style.transform = `translate(${dx * R * 0.55}px, ${dy * R * 0.55}px)`;
 }
 
 function resetRun(kind) {

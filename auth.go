@@ -539,10 +539,13 @@ func authMe(w http.ResponseWriter, r *http.Request) {
 // ---------- общая защита всех запросов ----------
 
 const csp = "default-src 'self'; " +
-	"script-src 'self' 'unsafe-inline' https://unpkg.com https://cdn.jsdelivr.net; " +
+	// 'wasm-unsafe-eval', worker blob: и connect к jsdelivr — для распаковщика 3D-моделей (Draco) в «Видении».
+	// blob: в img/connect — текстуры внутри .glb браузер читает через blob-ссылки.
+	"script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://unpkg.com https://cdn.jsdelivr.net; " +
+	"worker-src 'self' blob:; " +
 	"style-src 'self' 'unsafe-inline' https://unpkg.com; " +
-	"img-src 'self' data: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com; " +
-	"connect-src 'self'; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	"img-src 'self' data: blob: https://*.tile.openstreetmap.org https://tile.openstreetmap.org https://unpkg.com; " +
+	"connect-src 'self' blob: https://cdn.jsdelivr.net; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 
 // secure оборачивает весь сервер: заголовки безопасности, лимит тела запроса,
 // и для POST — только JSON со своего сайта (защита от подделки запросов с чужих страниц).

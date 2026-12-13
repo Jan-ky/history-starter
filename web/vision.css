@@ -106,3 +106,20 @@ header > span { display: flex; align-items: center; gap: 10px; }
 @media (max-width: 600px) {
   #stage #toast { top: auto; bottom: 96px; max-width: calc(100% - 32px); text-align: center; }
 }
+
+/* Загрузка моделей HD-видения */
+#loading { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: grid; gap: 10px; justify-items: center;
+  color: #fff; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; }
+#loading[hidden] { display: none; }
+#loading b { display: block; width: min(260px, 70vw); height: 6px; border-radius: 3px; background: rgba(255, 255, 255, 0.25); overflow: hidden; }
+#loading i { display: block; height: 100%; width: 0; background: var(--v-gold, #e6bf63); transition: width 0.2s; }
+
+/* Джойстик: левый нижний угол, только на сенсорных экранах */
+#joy { position: absolute; left: 18px; bottom: 18px; width: 116px; height: 116px; border-radius: 50%;
+  background: rgba(18, 14, 34, 0.35); border: 2px solid rgba(255, 255, 255, 0.45); touch-action: none; display: grid; place-items: center; }
+#joy[hidden] { display: none; }
+#joy i { width: 50px; height: 50px; border-radius: 50%; background: rgba(255, 255, 255, 0.85); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35); pointer-events: none; }
+@media (pointer: coarse), (max-width: 700px) {
+  #stage #hint { left: auto; right: 12px; transform: none; bottom: 24px; white-space: normal; max-width: calc(100% - 170px); }
+  #stage #toast { bottom: 150px; }
+}

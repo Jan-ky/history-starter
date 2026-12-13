@@ -38,7 +38,7 @@ func webFiles() http.Handler {
 	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch path.Ext(r.URL.Path) {
-		case ".jpg", ".png", ".webp", ".svg", ".glb":
+		case ".jpg", ".png", ".webp", ".svg", ".glb", ".hdr":
 			w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400")
 		case ".css", ".js":
 			// Браузер перепроверяет через минуту, чтобы после деплоя не смешать новый HTML со старым скриптом.

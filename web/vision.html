@@ -4,7 +4,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Видение · 3D</title>
 <link rel="stylesheet" href="style.css?v=6">
-<link rel="stylesheet" href="vision.css?v=12">
+<link rel="stylesheet" href="vision.css?v=13">
 <header><a href="/play.html" data-t="home">Видение</a><span><button class="btn small lang" id="lang">ҚАЗ</button> <span id="who"></span></span></header>
 
 <div id="stage">
@@ -71,10 +71,17 @@
   </section>
 
   <div id="toast" hidden></div>
+  <!-- Загрузка моделей видения -->
+  <div id="loading" hidden><span></span><b><i></i></b></div>
+  <!-- Джойстик на телефоне: ходьба большим пальцем, взгляд — свайпом по сцене -->
+  <div id="joy" hidden aria-hidden="true"><i></i></div>
 </div>
 
 <script src="app.js?v=9"></script>
 <script type="importmap">
-  { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js" } }
+  { "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
 </script>
-<script type="module" src="vision.js?v=12"></script>
+<script type="module" src="vision.js?v=17"></script>
