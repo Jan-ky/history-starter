@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Что было раньше? · История: стартер</title>
+<link rel="stylesheet" href="style.css">
+<header><a href="/">История: стартер</a><span id="who"></span></header>
+<main>
+  <h1>Что было раньше?</h1>
+  <p class="muted">Нажми на событие, которое случилось раньше.</p>
+  <div class="stack" id="cards"></div>
+  <div class="result" id="result" hidden></div>
+  <p><button class="btn primary" id="next" hidden>Дальше</button></p>
+</main>
+<script src="app.js"></script>
+<script>
+  requireName();
+  const cards = document.getElementById('cards');
+  const result = document.getElementById('result');
+  const next = document.getElementById('next');
+  let question = null;
+
+  async function ask() {
+    question = await getJSON('/api/order/question');
+    cards.textContent = '';
+    result.hidden = true;
+    next.hidden = true;
+    for (const key of ['a', 'b']) {
+      const button = document.createElement('button');
+      button.className = 'btn card';
+      button.textContent = question[key].title;
+      button.dataset.id = question[key].id;
+      button.addEventListener('click', () => answer(button));
+      cards.append(button);
+    }
+  }
+
+  async function answer(picked) {
+    cards.querySelectorAll('button').forEach((b) => (b.disabled = true));
+    const res = await postJSON('/api/order/answer', {
+      player: playerName(), a: question.a.id, b: question.b.id, pick: picked.dataset.id,
+    });
+    picked.classList.add(res.correct ? 'right' : 'wrong');
+
+    // После ответа сервер присылает даты: теперь их можно показать.
+    result.textContent = '';
+    const verdict = document.createElement('p');
+    const mark = document.createElement('b');
+    mark.className = res.correct ? 'ok' : 'bad';
+    mark.textContent = res.correct ? 'Верно, +' + res.points : 'Не угадал';
+    verdict.append(mark, ' · всего очков: ' + res.total);
+    result.append(verdict);
+    for (const key of ['a', 'b']) {
+      const line = document.createElement('p');
+      const date = document.createElement('b');
+      date.textContent = res[key].date;
+      line.append(date, ' — ' + res[key].title + '. ' + res[key].text);
+      result.append(line);
+    }
+    result.hidden = false;
+    next.hidden = false;
+  }
+
+  next.addEventListener('click', ask);
+  ask();
+</script>
+</html>
