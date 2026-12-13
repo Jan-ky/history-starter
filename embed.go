@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"net/http"
 	"os"
+	"path"
 )
 
 //go:embed web data
@@ -21,14 +22,30 @@ func readData(name string) ([]byte, error) {
 	return bundled.ReadFile("data/" + name)
 }
 
-// webFiles отдаёт страницы из папки web.
+// webFiles отдаёт страницы из папки web. Картинки, стили и скрипты кэшируются:
+// браузер берёт их у себя, а CDN Vercel — у себя (кэш CDN сбрасывается при каждом деплое).
+// HTML кэшируется коротко, чтобы новая версия доходила сразу.
 func webFiles() http.Handler {
+	var files http.Handler
 	if _, err := os.Stat("web/index.html"); err == nil {
-		return http.FileServer(http.Dir("web"))
+		files = http.FileServer(http.Dir("web"))
+	} else {
+		sub, err := fs.Sub(bundled, "web")
+		if err != nil {
+			panic(err)
+		}
+		files = http.FileServerFS(sub)
 	}
-	sub, err := fs.Sub(bundled, "web")
-	if err != nil {
-		panic(err)
-	}
-	return http.FileServerFS(sub)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch path.Ext(r.URL.Path) {
+		case ".jpg", ".png", ".webp", ".svg", ".glb":
+			w.Header().Set("Cache-Control", "public, max-age=3600, s-maxage=86400, stale-while-revalidate=86400")
+		case ".css", ".js":
+			// Браузер перепроверяет через минуту, чтобы после деплоя не смешать новый HTML со старым скриптом.
+			w.Header().Set("Cache-Control", "public, max-age=60, s-maxage=86400, stale-while-revalidate=600")
+		default:
+			w.Header().Set("Cache-Control", "public, max-age=0, s-maxage=60, stale-while-revalidate=600")
+		}
+		files.ServeHTTP(w, r)
+	})
 }
