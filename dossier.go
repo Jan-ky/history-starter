@@ -21,7 +21,6 @@ import (
 	"log"
 	"math/rand"
 	"net/http"
-	"os"
 	"strings"
 	"unicode"
 
@@ -80,7 +79,7 @@ var (
 )
 
 func readJSON(name string, v any) {
-	raw, err := os.ReadFile("data/" + name)
+	raw, err := readData(name)
 	if err != nil {
 		log.Fatal("не нашёл data/"+name+". Скачай history-data.zip со страницы хакатона: ", err)
 	}

@@ -48,7 +48,7 @@ var placed []Event            // битвы, походы, находки с и�
 
 // loadEvents читает data/events.json и раскладывает события по спискам.
 func loadEvents() {
-	raw, err := os.ReadFile("data/events.json")
+	raw, err := readData("events.json")
 	if err != nil {
 		log.Fatal("не нашёл data/events.json. Запускай сервер из папки history-starter. Если папка data пустая, скачай history-data.zip со страницы хакатона и распакуй туда: ", err)
 	}
@@ -348,7 +348,7 @@ func main() {
 	http.HandleFunc("/api/vision/result", visionResult)
 	http.HandleFunc("/api/vision/best", visionBest)
 	http.HandleFunc("/api/vision/events", visionEvents)
-	http.Handle("/", http.FileServer(http.Dir("web"))) // всё остальное — файлы из папки web
+	http.Handle("/", webFiles()) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090
 	if port == "" {

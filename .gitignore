@@ -8,3 +8,7 @@ data/*.json
 .DS_Store
 .idea/
 .vscode/
+
+# Настройки Vercel CLI
+.vercel
+.env*
