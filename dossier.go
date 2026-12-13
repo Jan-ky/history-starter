@@ -161,6 +161,62 @@ func century(y int) string {
 }
 
 // pickOptions даёт 4 варианта: верный и три разных неверных из пула.
+var (
+	reDay    = regexp.MustCompile(`^\d{1,2} \p{L}+ -?\d{3,4}`)
+	reMonth  = regexp.MustCompile(`^\p{L}+ \d{3,4}`)
+	reRange  = regexp.MustCompile(`\d{3,4}\s*[–-]\s*\d{3,4}`)
+	reDigits = regexp.MustCompile(`\d{3,4}`)
+)
+
+// dateKind — вид подписи даты: день, месяц, век, десятилетие, промежуток или год.
+func dateKind(l string) string {
+	switch {
+	case strings.Contains(l, "в.") || strings.Contains(l, "тыс."):
+		return "век"
+	case strings.Contains(l, "-е"):
+		return "десятилетие"
+	case reDay.MatchString(l):
+		return "день"
+	case reMonth.MatchString(l) && !reRange.MatchString(l):
+		return "месяц"
+	case reRange.MatchString(l):
+		return "промежуток"
+	case reDigits.MatchString(l):
+		return "год"
+	}
+	return "другое"
+}
+
+// sameKindDates — подписи дат других веков; сначала того же вида, что у события.
+// Если таких меньше трёх, берём близкие виды (день и месяц, год и промежуток), потом любые.
+func sameKindDates(e dEvent) []string {
+	k := dateKind(e.DateLabel)
+	near := map[string]string{"день": "месяц", "месяц": "день", "год": "промежуток", "промежуток": "год", "век": "десятилетие", "десятилетие": "век"}
+	var same, close, any []string
+	seen := map[string]bool{e.DateLabel: true}
+	for _, o := range dEvents {
+		if seen[o.DateLabel] || century(evYear(o)) == century(evYear(e)) {
+			continue
+		}
+		seen[o.DateLabel] = true
+		switch dateKind(o.DateLabel) {
+		case k:
+			same = append(same, o.DateLabel)
+		case near[k]:
+			close = append(close, o.DateLabel)
+		default:
+			any = append(any, o.DateLabel)
+		}
+	}
+	if len(same) >= 3 {
+		return same
+	}
+	if len(same)+len(close) >= 3 {
+		return append(same, close...)
+	}
+	return append(append(same, close...), any...)
+}
+
 func pickOptions(right string, pool []string) []string {
 	seen := map[string]bool{right: true}
 	opts := []string{right}
@@ -334,13 +390,9 @@ func eventBlock() (dBlock, bool) {
 		dates = append(dates, o.DateLabel)
 		places = append(places, o.Place)
 	}
-	// Неверные даты — из других веков, чтобы вопрос проверял эпоху, а не угадывание.
-	var otherDates []string
-	for _, o := range dEvents {
-		if century(o.Start) != century(e.Start) {
-			otherDates = append(otherDates, o.DateLabel)
-		}
-	}
+	// Неверные даты — из других веков, чтобы вопрос проверял эпоху, а не угадывание,
+	// и того же вида, что верная: иначе «12 апреля 1961» среди «1854» и «1594» выдаёт себя видом.
+	otherDates := sameKindDates(e)
 
 	b.Questions = append(b.Questions,
 		dQuestion{Text: "О каком событии идёт речь?", Options: pickOptions(e.Title, titles), Right: e.Title, Topic: t})

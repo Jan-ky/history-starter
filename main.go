@@ -426,6 +426,9 @@ func main() {
 	if err = createVisionTables(ctx); err != nil {
 		log.Fatal("не получилось создать таблицы видений: ", err)
 	}
+	if err = createMachineTables(ctx); err != nil {
+		log.Fatal("не получилось создать таблицы машины времени: ", err)
+	}
 	if err = createAuthTables(ctx); err != nil {
 		log.Fatal("не получилось создать таблицы аккаунтов: ", err)
 	}
@@ -449,6 +452,9 @@ func main() {
 	http.HandleFunc("/api/vision/result", visionResult)
 	http.HandleFunc("/api/vision/best", visionBest)
 	http.HandleFunc("/api/vision/events", visionEvents)
+	http.HandleFunc("/api/vision/machine/question", machineQuestion)
+	http.HandleFunc("/api/vision/machine/answer", machineAnswer)
+	http.HandleFunc("/api/vision/machine/known", machineKnown)
 	http.Handle("/", webFiles()) // всё остальное — файлы из папки web
 
 	port := os.Getenv("PORT") // если порт 8080 занят, запусти с другим: PORT=8090

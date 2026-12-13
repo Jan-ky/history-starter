@@ -5,7 +5,7 @@
 //  2. Машина времени: шкала всех событий Казахстана (с сервера, /api/vision/events).
 //     Можно перенестись в любой год: мир меняется по эпохе, шежіреші рассказывает о событии.
 import * as THREE from 'three';
-import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=4';
+import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=12';
 
 requireName(); // из app.js: без имени — в меню игр
 
@@ -15,7 +15,11 @@ const L = (x) => (x == null ? '' : typeof x === 'string' ? x : x[lang] ?? x.ru);
 const t = (key, vars = {}) => L(UI[key]).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
 const T2 = (ru, kk) => ({ ru, kk });
 const evTitle = (e) => (lang === 'kk' && e.title_kk ? e.title_kk : e.title);
-const evYear = (e) => e.start ?? e.year;
+// Год события: year, а не start. В наборе у части событий start на год больше
+// («29 августа 1949»: start 1950), и событие попадало не в ту эпоху.
+const evYear = (e) => e.year ?? e.start;
+// Точный год есть не у всех: у «конец IX в.» или «1830-е гг.» год не спросишь.
+const exactYear = (e) => /\d{3,4}/.test(e.date_label) && !/в\.|тыс\.|-е/.test(e.date_label);
 function evDate(e) {
   if (lang !== 'kk') return e.date_label;
   return e.date_label
@@ -567,7 +571,20 @@ function addMotes(color, snow) {
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-  world.add(new THREE.Points(geo, new THREE.PointsMaterial({ color, size: snow ? 0.07 : 0.09, transparent: true, opacity: 0.85, depthWrite: false, blending: snow ? THREE.NormalBlending : THREE.AdditiveBlending })));
+  // Круглая мягкая точка вместо квадрата: без текстуры частицы у самой камеры
+  // превращались в крупные белые квадраты, похожие на ошибку отрисовки.
+  const dot = canvasTex('mote-dot', 32, 32, (g, w, h) => {
+    const grad = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+    grad.addColorStop(0, 'rgba(255,255,255,1)');
+    grad.addColorStop(0.45, 'rgba(255,255,255,.75)');
+    grad.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, w, h);
+  });
+  world.add(new THREE.Points(geo, new THREE.PointsMaterial({
+    color, map: dot, size: snow ? 0.08 : 0.06, transparent: true, opacity: snow ? 0.9 : 0.7,
+    depthWrite: false, blending: snow ? THREE.NormalBlending : THREE.AdditiveBlending,
+  })));
   ticks.push((time, dt) => {
     for (let i = 0; i < n; i++) {
       let y = arr[i * 3 + 1] + (snow ? -dt * 0.7 : dt * 0.25);
@@ -678,10 +695,13 @@ function addHat(head, o) {
       head.add(tb);
       break;
     }
-    case 'kimeshek':
+    case 'kimeshek': { // белый тюрбан сверху и покрывало вокруг лица; спереди вырез — лицо открыто
       head.add(mesh(new THREE.CylinderGeometry(0.2, 0.19, 0.2, 12), '#f4f1e8', 0, 0.17, 0));
-      head.add(mesh(new THREE.CylinderGeometry(0.19, 0.3, 0.34, 12), '#f4f1e8', 0, -0.2, -0.03));
+      const wrap = mesh(new THREE.CylinderGeometry(0.2, 0.31, 0.42, 14, 1, true, 0.75, Math.PI * 2 - 1.5), '#f4f1e8', 0, -0.13, -0.01, { side: THREE.DoubleSide });
+      head.add(wrap);
+      head.add(mesh(new THREE.TorusGeometry(0.175, 0.025, 6, 16, Math.PI * 1.25).rotateZ(-Math.PI * 0.125), '#f4f1e8', 0, 0.0, 0.06));
       break;
+    }
     case 'scarf':
       head.add(mesh(new THREE.SphereGeometry(0.19, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), o.trim || '#e8e0cc', 0, 0.0, -0.02));
       head.add(mesh(new THREE.ConeGeometry(0.16, 0.35, 10), o.trim || '#e8e0cc', 0, -0.15, -0.1));
@@ -933,6 +953,19 @@ function clickAt(e) {
   ray.setFromCamera(new THREE.Vector2(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1), camera);
   const hitNpc = ray.intersectObjects(npcs.map((n) => n.g), true)[0];
   if (hitNpc) return walkTo(hitNpc.object.userData.npc);
+  // Далёкий человек на экране узкий, палец или мышь легко промахнуться.
+  // Ищем того, чья фигура (от ног до головы) ближе всего к точке нажатия, — до 48 px.
+  const px = e.clientX - r.left, py = e.clientY - r.top;
+  let close = null, closeD = 48;
+  for (const n of npcs) {
+    for (const h of [0.4, 1.0, 1.7, 2.6]) {
+      const v = new THREE.Vector3(n.d.x, h, n.d.z).project(camera);
+      if (v.z > 1) continue; // за спиной
+      const d = Math.hypot((v.x + 1) / 2 * r.width - px, (1 - v.y) / 2 * r.height - py);
+      if (d < closeD) { closeD = d; close = n; }
+    }
+  }
+  if (close) return walkTo(close);
   const hitGround = ray.intersectObject(ground)[0];
   if (!hitGround) return;
   const p = hitGround.point;
@@ -947,13 +980,17 @@ function walkTo(n) {
   player.auto = { x: n.d.x + (dx / len) * 2.4, z: n.d.z + (dz / len) * 2.4, npc: n };
 }
 
+// Ближайший человек в пределах max. Тот, кто перед глазами (±70°), важнее того, кто за спиной:
+// иначе подсказка «заговорить» называет человека, которого ученик не видит.
 function nearestNpc(max) {
-  let best = null, bd = max;
+  let best = null, bd = max, front = null, fd = max;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
   for (const n of npcs) {
-    const d = Math.hypot(player.pos.x - n.d.x, player.pos.z - n.d.z);
+    const dx = n.d.x - player.pos.x, dz = n.d.z - player.pos.z, d = Math.hypot(dx, dz);
     if (d < bd) { bd = d; best = n; }
+    if (d < fd && (dx * fx + dz * fz) / (d || 1) > 0.34) { fd = d; front = n; }
   }
-  return best;
+  return front || best;
 }
 
 function lerpAngle(a, b, k) {
@@ -1017,7 +1054,9 @@ function update(dt, time) {
       a.prev = d;
       if (d < 0.15 || npcDist < 2.7 || a.stuck > 0.4) {
         player.auto = null;
-        if (a.npc && npcDist < 4.5) openTalk(a.npc);
+        // Шёл к человеку, но упёрся в костёр или соседа — всё равно заговорить:
+        // ученик нажал на человека, значит, хочет разговора, а не второго нажатия.
+        if (a.npc) openTalk(a.npc);
       } else {
         const step = Math.min(d, speed * dt);
         player.pos.x += (dx / d) * step;
@@ -1118,35 +1157,48 @@ function chronTalk(text) {
     button(t('qWhat'), 'btn', () => chronTalk(`${evTitle(e)}. ${t('textRu')}${e.text}`)),
     button(t('qWhere'), 'btn', () => chronTalk(t('aWhere', { place: e.place }))),
     button(t('qWhen'), 'btn', () => chronTalk(t('aWhen', { date: evDate(e) }))),
-    button(t('qTest'), 'btn primary', chronTest),
+    ...(exactYear(e) ? [button(t('qTest'), 'btn primary', chronTest)] : []),
     button(t('leave'), 'btn', closeTalk),
   );
 }
 
-function chronTest() {
-  const e = state.ev, y = evYear(e);
+// Вопрос о годе задаёт и проверяет сервер: каждое событие засчитывается один раз,
+// а счёт «знаю даты» хранится в базе и одинаков на телефоне и ноутбуке.
+async function chronTest() {
+  const e = state.ev;
   typeText(t('testQ', { title: evTitle(e) }));
-  const near = events.filter((x) => x.date_label !== e.date_label && Math.abs(evYear(x) - y) > 3)
-    .sort((a, b) => Math.abs(evYear(a) - y) - Math.abs(evYear(b) - y)).slice(0, 8).sort(() => Math.random() - 0.5);
-  const opts = [evDate(e), ...[...new Set(near.map(evDate))].slice(0, 3)].sort(() => Math.random() - 0.5);
+  const yl = (n) => (n < 0 ? `${-n} ${lang === 'kk' ? 'б.з.д.' : 'до н. э.'}` : String(n));
+  talkQs.textContent = '';
+  let q;
+  try {
+    q = await getJSON('/api/vision/machine/question?event=' + encodeURIComponent(e.id));
+  } catch (err) {
+    talkQs.append(button(t('leave'), 'btn', closeTalk));
+    return toast(err.message);
+  }
   const row = el('div', { className: 'opt-row' });
   let done = false;
-  for (const o of opts) {
-    const b = button(o, 'btn', () => {
+  const buttons = q.options.map((year) => {
+    const b = button(yl(year), 'btn', async () => {
       if (done) return;
       done = true;
-      const right = o === evDate(e);
-      b.classList.add(right ? 'right' : 'wrong');
-      if (right) {
-        localStorage.setItem('vision.machine.right', Number(localStorage.getItem('vision.machine.right') || 0) + 1);
-        addClue(T2(`${e.date_label} — ${e.title}`, `${evDate(e)} — ${evTitle(e)}`), UI.chronicler);
+      buttons.forEach((x) => (x.disabled = true));
+      try {
+        const r = await postJSON('/api/vision/machine/answer', { qid: q.qid, pick: year });
+        b.classList.add(r.correct ? 'right' : 'wrong');
+        if (!r.correct) buttons[q.options.indexOf(r.right)]?.classList.add('right'); // показать верный
+        if (r.correct) addClue(T2(`${e.date_label} — ${e.title}`, `${evDate(e)} — ${evTitle(e)}`), UI.chronicler);
+        typeText(r.correct ? t('testRight') + (r.points ? ` +${r.points}` : '') : t('testWrong', { date: evDate(e) }));
+        machineKnownCount = r.known;
+        machineTotal = r.total;
+        renderMachineScore();
+      } catch (err) {
+        toast(err.message);
       }
-      typeText(right ? t('testRight') : t('testWrong', { date: evDate(e) }));
-      renderMachineScore();
     });
     row.append(b);
-  }
-  talkQs.textContent = '';
+    return b;
+  });
   talkQs.append(row, button(t('leave'), 'btn', closeTalk));
 }
 
@@ -1436,8 +1488,17 @@ function setMachine(i) {
   chips.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   renderMachineScore();
 }
+let machineKnownCount = 0, machineTotal = 0;
 function renderMachineScore() {
-  $('m-score').textContent = t('machineScore', { n: Number(localStorage.getItem('vision.machine.right') || 0) });
+  $('m-score').textContent = t('machineScore', { n: machineKnownCount, total: machineTotal || events.length });
+}
+async function loadMachineKnown() {
+  try {
+    const r = await getJSON('/api/vision/machine/known');
+    machineKnownCount = r.known;
+    machineTotal = r.total;
+    renderMachineScore();
+  } catch { /* нет связи — счёт обновится после ответа */ }
 }
 
 range.addEventListener('input', () => setMachine(Number(range.value)));
@@ -1474,5 +1535,5 @@ player.pos.set(0, 0, 4);
 resize();
 applyLang();
 showMenu();
-loadEvents();
+loadEvents().then(loadMachineKnown);
 frame();

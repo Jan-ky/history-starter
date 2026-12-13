@@ -75,7 +75,7 @@ export const UI = {
   testQ: T('Когда было это: «{title}»?', '«{title}» қашан болды?'),
   testRight: T('Верно! Запиши себе в дәптер.', 'Дұрыс! Дәптеріңе жазып ал.'),
   testWrong: T('Нет. Правильно: {date}.', 'Жоқ. Дұрысы: {date}.'),
-  machineScore: T('Верных ответов в машине времени: {n}', 'Уақыт машинасындағы дұрыс жауаптар: {n}'),
+  machineScore: T('Знаешь даты: {n} из {total}', 'Білетін даталарың: {n} / {total}'),
   textRu: T('', '(сипаттамасы орысша) '),
   lang: T('ҚАЗ', 'РУС'),
 };
@@ -95,9 +95,9 @@ export const ERAS = [
   { id: 'empire', to: 1917, name: T('В составе Российской империи', 'Ресей империясы құрамында'),
     world: { skyTop: '#7f8ea6', skyBottom: '#dcd6c8', ground: ['#9c916d', '#857a58'], grass: '#ab9f76', mountains: '#8d8a80', hills: 0.4, sun: 1.7, mote: '#ffffff' } },
   { id: 'soviet', to: 1991, name: T('Советский период', 'Кеңес кезеңі'),
-    world: { skyTop: '#6c8cb8', skyBottom: '#e4dccb', ground: ['#8f9a6a', '#77825a'], grass: '#9aa56e', mountains: '#7e8aa6', snowPeaks: true, hills: 0.9, sun: 2.1, mote: '#ffffff' } },
+    world: { skyTop: '#6c8cb8', skyBottom: '#e4dccb', ground: ['#8f9a6a', '#77825a'], grass: '#9aa56e', mountains: '#7e8aa6', snowPeaks: true, hills: 0.9, sun: 2.1, mote: '#fff0c8' } },
   { id: 'modern', to: 99999, name: T('Независимый Казахстан', 'Тәуелсіз Қазақстан'),
-    world: { skyTop: '#3f86e0', skyBottom: '#dff0ff', ground: ['#8fb35c', '#6f9a45'], grass: '#97c062', mountains: '#7a8fb5', snowPeaks: true, hills: 0.7, sun: 2.8, mote: '#e8f6ff' } },
+    world: { skyTop: '#3f86e0', skyBottom: '#dff0ff', ground: ['#8fb35c', '#6f9a45'], grass: '#97c062', mountains: '#7a8fb5', snowPeaks: true, hills: 0.7, sun: 2.8, mote: '#fff6d8' } },
 ];
 export const eraOf = (year) => ERAS.find((e) => year < e.to) || ERAS[ERAS.length - 1];
 
