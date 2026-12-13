@@ -434,6 +434,8 @@ func main() {
 	http.HandleFunc("/api/auth/login", authLogin)
 	http.HandleFunc("/api/auth/logout", authLogout)
 	http.HandleFunc("/api/auth/me", authMe)
+	http.HandleFunc("/api/auth/recover", authRecover)
+	http.HandleFunc("/api/auth/recovery-code", authNewCode)
 
 	http.HandleFunc("/api/order/question", orderQuestion)
 	http.HandleFunc("/api/order/answer", orderAnswer)

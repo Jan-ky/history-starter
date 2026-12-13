@@ -9,7 +9,9 @@
 //   - cookie HttpOnly (скрипт страницы её не прочитает), SameSite=Lax и Secure на https;
 //   - перебор пароля: не больше 5 неудачных входов на имя и 30 на адрес за 15 минут;
 //   - имена сравниваются без учёта регистра, смесь кириллицы и латиницы запрещена:
-//     «Ырысжан» и «Ырысжaн» с латинской «a» не станут разными игроками.
+//     «Ырысжан» и «Ырысжaн» с латинской «a» не станут разными игроками;
+//   - забытый пароль: код восстановления (12 знаков, ~59 бит случайности). Он показывается
+//     один раз при регистрации, в базе хранится только его хеш, после сброса выдаётся новый.
 package main
 
 import (
@@ -57,6 +59,7 @@ func createAuthTables(ctx context.Context) error {
 			expires_at TIMESTAMPTZ NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS sessions_name ON sessions (name);
+		ALTER TABLE accounts ADD COLUMN IF NOT EXISTS recovery_hash TEXT;
 		CREATE TABLE IF NOT EXISTS auth_attempts (
 			id   BIGSERIAL PRIMARY KEY,
 			kind TEXT NOT NULL,
@@ -138,6 +141,46 @@ func verifyPassword(pass, stored string) bool {
 // dummyHash нужен, чтобы вход с несуществующим именем занимал столько же времени,
 // сколько с настоящим: по времени ответа нельзя узнать, есть ли такой игрок.
 var dummyHash, _ = hashPassword("dummy-password-for-timing")
+
+// ---------- код восстановления ----------
+
+// Без похожих знаков (0/O, 1/I/L): код переписывают с экрана руками.
+const codeAlphabet = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"
+
+func newRecoveryCode() string {
+	buf := make([]byte, 12)
+	rand.Read(buf)
+	out := make([]byte, 0, 14)
+	for i, b := range buf {
+		if i > 0 && i%4 == 0 {
+			out = append(out, '-')
+		}
+		// 256 % 31 даёт перекос меньше 1%: для кода из 12 знаков это не важно.
+		out = append(out, codeAlphabet[int(b)%len(codeAlphabet)])
+	}
+	return string(out)
+}
+
+// normCode: регистр, пробелы и дефисы при вводе не важны.
+func normCode(s string) string {
+	var b strings.Builder
+	for _, c := range strings.ToUpper(s) {
+		if strings.ContainsRune(codeAlphabet, c) {
+			b.WriteRune(c)
+		}
+	}
+	return b.String()
+}
+
+// setRecovery выдаёт аккаунту новый код и возвращает его (старый перестаёт работать).
+func setRecovery(ctx context.Context, q dbtx, name string) (string, error) {
+	code := newRecoveryCode()
+	hash, err := hashPassword(normCode(code))
+	if err == nil {
+		_, err = q.Exec(ctx, `UPDATE accounts SET recovery_hash = $2 WHERE name = $1`, name, hash)
+	}
+	return code, err
+}
 
 // ---------- сессии ----------
 
@@ -285,12 +328,17 @@ func authRegister(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	addAttempt(ctx, "register", ip)
-	if err := startSession(ctx, w, r, name); err != nil {
+	code, err := setRecovery(ctx, db, name)
+	if err == nil {
+		err = startSession(ctx, w, r, name)
+	}
+	if err != nil {
 		log.Println("ошибка базы:", err)
 		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]string{"name": name})
+	// Код уходит игроку один раз — здесь. Сервер его больше никогда не покажет.
+	writeJSON(w, http.StatusOK, map[string]string{"name": name, "recovery": code})
 }
 
 // POST /api/auth/login {name, password}
@@ -335,6 +383,132 @@ func authLogin(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]string{"name": name})
 }
 
+// POST /api/auth/recover {name, code, password} — новый пароль по коду восстановления.
+// Все старые сессии закрываются (если пароль украли, вор вылетит), выдаётся новый код.
+func authRecover(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "метод POST", http.StatusMethodNotAllowed)
+		return
+	}
+	var in struct {
+		Name     string `json:"name"`
+		Code     string `json:"code"`
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "в теле запроса должен быть JSON"})
+		return
+	}
+	ctx := r.Context()
+	ip := clientIP(r)
+	key := strings.ToLower(strings.Join(strings.Fields(in.Name), " "))
+	if countAttempts(ctx, "recover-name", key, 15*time.Minute) >= 5 || countAttempts(ctx, "recover-ip", ip, 15*time.Minute) >= 20 {
+		tooMany(w)
+		return
+	}
+	var name string
+	var hash *string
+	err := db.QueryRow(ctx, `SELECT name, recovery_hash FROM accounts WHERE name_key = $1`, key).Scan(&name, &hash)
+	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	stored := dummyHash
+	if hash != nil {
+		stored = *hash
+	}
+	if !verifyPassword(normCode(in.Code), stored) || hash == nil {
+		addAttempt(ctx, "recover-name", key)
+		addAttempt(ctx, "recover-ip", ip)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "неверное имя или код восстановления"})
+		return
+	}
+	if err := checkPassword(in.Password, name); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
+		return
+	}
+	newHash, err := hashPassword(in.Password)
+	if err != nil {
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	tx, err := db.Begin(ctx)
+	if err != nil {
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	defer tx.Rollback(ctx)
+	_, err = tx.Exec(ctx, `UPDATE accounts SET pass_hash = $2 WHERE name = $1`, name, newHash)
+	if err == nil {
+		_, err = tx.Exec(ctx, `DELETE FROM sessions WHERE name = $1`, name)
+	}
+	var code string
+	if err == nil {
+		code, err = setRecovery(ctx, tx, name)
+	}
+	if err == nil {
+		// Удачный сброс снимает блокировку входа по этому имени.
+		_, err = tx.Exec(ctx, `DELETE FROM auth_attempts WHERE kind = 'login-name' AND key = $1`, key)
+	}
+	if err == nil {
+		err = tx.Commit(ctx)
+	}
+	if err == nil {
+		err = startSession(ctx, w, r, name)
+	}
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"name": name, "recovery": code})
+}
+
+// POST /api/auth/recovery-code {password} — новый код для того, кто вошёл
+// (потерял старый или завёл аккаунт до появления кодов). Нужен текущий пароль:
+// чужая открытая вкладка не сможет подменить код.
+func authNewCode(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "метод POST", http.StatusMethodNotAllowed)
+		return
+	}
+	name := requirePlayer(w, r)
+	if name == "" {
+		return
+	}
+	var in struct {
+		Password string `json:"password"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "в теле запроса должен быть JSON"})
+		return
+	}
+	ctx := r.Context()
+	key := strings.ToLower(name)
+	if countAttempts(ctx, "login-name", key, 15*time.Minute) >= 5 {
+		tooMany(w)
+		return
+	}
+	var hash string
+	if err := db.QueryRow(ctx, `SELECT pass_hash FROM accounts WHERE name = $1`, name).Scan(&hash); err != nil {
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	if !verifyPassword(in.Password, hash) {
+		addAttempt(ctx, "login-name", key)
+		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "неверный пароль"})
+		return
+	}
+	code, err := setRecovery(ctx, db, name)
+	if err != nil {
+		log.Println("ошибка базы:", err)
+		http.Error(w, "ошибка сервера", http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"recovery": code})
+}
+
 // POST /api/auth/logout — закрывает сессию на этом устройстве.
 func authLogout(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {
@@ -355,9 +529,11 @@ func authMe(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var pts int
+	var hasCode bool
 	db.QueryRow(r.Context(), `SELECT points FROM players WHERE name = $1`, name).Scan(&pts)
+	db.QueryRow(r.Context(), `SELECT recovery_hash IS NOT NULL FROM accounts WHERE name = $1`, name).Scan(&hasCode)
 	w.Header().Set("Cache-Control", "no-store")
-	writeJSON(w, http.StatusOK, map[string]any{"name": name, "points": pts})
+	writeJSON(w, http.StatusOK, map[string]any{"name": name, "points": pts, "hasRecovery": hasCode})
 }
 
 // ---------- общая защита всех запросов ----------

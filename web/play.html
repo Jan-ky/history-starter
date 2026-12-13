@@ -13,6 +13,14 @@
   .hello .err { margin: 0; color: var(--bad); font-weight: 600; font-size: 15px; }
   .hello .me { margin: 0; font-size: 18px; }
   .hello .me b { color: var(--gold-2); }
+  .hello .link { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--gold-2); font-weight: 600; text-decoration: underline; cursor: pointer; font-size: 15px; }
+  .hello .warnbox { margin: 0; padding: 10px 12px; border-radius: 10px; background: rgba(230, 191, 99, .12); border: 1px solid rgba(230, 191, 99, .4); font-size: 15px; }
+  .codecard { display: grid; gap: 12px; padding: 20px; border-radius: 20px; background: #251c46; border: 2px solid var(--gold); box-shadow: var(--shadow); }
+  .codecard h2 { margin: 0; font-size: 20px; }
+  .codecard p { margin: 0; color: #d9d2f2; }
+  .codecard code { display: block; padding: 14px; border-radius: 12px; background: #0f0b1d; border: 1px dashed var(--gold); color: var(--gold-2); font: 800 clamp(17px, 5.6vw, 28px)/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .03em; text-align: center; user-select: all; white-space: nowrap; overflow-x: auto; }
+  .codecard label { display: flex; gap: 10px; align-items: center; font-weight: 600; }
+  .codecard input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--gold); }
   @media (max-width: 380px) { .hello .row { grid-template-columns: 1fr; } }
   .hello .hint { font-size: 14px; color: var(--muted); margin: 0; }
   .hello .hint.warn { color: var(--gold-2); font-weight: 600; }
@@ -45,18 +53,42 @@
 
   <div class="hello" id="hello">
     <form id="auth" class="stack" novalidate>
-      <label for="name" data-i18n="play.nameLabel">Вход</label>
+      <label for="name" id="form-title" data-i18n="play.nameLabel">Вход</label>
       <input id="name" type="text" maxlength="24" placeholder="Имя для таблицы лидеров" data-i18n-ph="play.namePh" autocomplete="username" autocapitalize="off" spellcheck="false">
       <input id="pass" type="password" maxlength="72" placeholder="Пароль (от 6 символов)" data-i18n-ph="play.passPh" autocomplete="current-password">
+      <input id="code" type="text" maxlength="20" placeholder="Код восстановления" data-i18n-ph="play.codePh" autocomplete="off" autocapitalize="characters" spellcheck="false" hidden>
+      <input id="newpass" type="password" maxlength="72" placeholder="Новый пароль (от 6 символов)" data-i18n-ph="play.newPassPh" autocomplete="new-password" hidden>
       <p class="err" id="err" role="alert" hidden></p>
-      <div class="row">
+      <div class="row" id="login-row">
         <button class="btn primary" id="login" type="submit" data-i18n="play.login">Войти</button>
         <button class="btn" id="register" type="button" data-i18n="play.register">Создать аккаунт</button>
       </div>
+      <div class="row" id="recover-row" hidden>
+        <button class="btn primary" id="recover" type="button" data-i18n="play.recoverBtn">Сменить пароль</button>
+        <button class="btn" id="back" type="button" data-i18n="play.back">Назад ко входу</button>
+      </div>
+      <button class="link" id="forgot" type="button" data-i18n="play.forgot">Забыл пароль?</button>
     </form>
     <div id="signed" class="stack" hidden>
       <p class="me"><span data-i18n="play.loggedAs">Ты вошёл как</span> <b id="me-name"></b></p>
-      <button class="btn" id="logout" type="button" data-i18n="play.logout">Выйти</button>
+      <p class="warnbox" id="nocode" hidden data-i18n="play.noCode">У аккаунта нет кода восстановления. Получи его — без него забытый пароль не вернуть.</p>
+      <div class="stack" id="newcode-box" hidden>
+        <input id="curpass" type="password" maxlength="72" placeholder="Твой пароль" data-i18n-ph="play.curPassPh" autocomplete="current-password">
+        <p class="err" id="err2" role="alert" hidden></p>
+        <button class="btn primary" id="newcode-go" type="button" data-i18n="play.newCodeGo">Показать новый код</button>
+      </div>
+      <div class="row">
+        <button class="btn" id="newcode" type="button" data-i18n="play.newCode">Новый код восстановления</button>
+        <button class="btn" id="logout" type="button" data-i18n="play.logout">Выйти</button>
+      </div>
+    </div>
+    <div class="codecard" id="codecard" hidden>
+      <h2 data-i18n="play.codeTitle">Сохрани код восстановления</h2>
+      <p data-i18n="play.codeText">Если забудешь пароль, вернуть аккаунт можно только этим кодом. Сфотографируй или запиши его. Больше сайт его не покажет. Каждый новый код заменяет старый.</p>
+      <code id="code-value"></code>
+      <button class="btn" id="copy" type="button" data-i18n="play.copy">Скопировать</button>
+      <label><input type="checkbox" id="saved"> <span data-i18n="play.saved">Я сохранил код</span></label>
+      <button class="btn primary" id="done" type="button" disabled data-i18n="play.done">Готово</button>
     </div>
     <p class="hint" id="hint" data-i18n="play.hintDefault"></p>
   </div>
@@ -75,72 +107,133 @@
     <tbody id="board"><tr><td colspan="4" class="muted" data-i18n="play.boardEmpty">Пока пусто — стань первым</td></tr></tbody>
   </table>
 </main>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=9"></script>
 <script>
-  const input = document.getElementById('name');
-  const pass = document.getElementById('pass');
-  const form = document.getElementById('auth');
-  const signed = document.getElementById('signed');
-  const hello = document.getElementById('hello');
-  const hint = document.getElementById('hint');
-  const err = document.getElementById('err');
-  const who = document.getElementById('who');
+  const $ = (id) => document.getElementById(id);
+  const input = $('name'), pass = $('pass'), code = $('code'), newpass = $('newpass');
+  const form = $('auth'), signed = $('signed'), hello = $('hello'), hint = $('hint'), err = $('err'), who = $('who');
+  const card = $('codecard');
   let needNameHint = new URLSearchParams(location.search).has('needName');
+  let mode = 'login';      // login | recover
+  let hasRecovery = true;  // есть ли у вошедшего код восстановления
 
   function render() {
     const name = playerName();
-    form.hidden = !!name;
-    signed.hidden = !name;
-    document.getElementById('me-name').textContent = name; // textContent: имя не станет кодом
+    const showingCode = !card.hidden;
+    form.hidden = !!name || showingCode;
+    signed.hidden = !name || showingCode;
+    $('me-name').textContent = name; // textContent: имя не станет кодом страницы
     who.textContent = name;
     hello.classList.toggle('ok', !!name);
-    hint.textContent = t(name ? 'play.hintIn' : needNameHint ? 'play.hintNeedName' : 'play.hintDefault');
-    hint.classList.toggle('warn', !name && needNameHint);
+    const recover = mode === 'recover';
+    pass.hidden = recover;
+    code.hidden = newpass.hidden = !recover;
+    $('login-row').hidden = recover;
+    $('recover-row').hidden = !recover;
+    $('forgot').hidden = recover;
+    $('form-title').textContent = t(recover ? 'play.recoverTitle' : 'play.nameLabel');
+    $('nocode').hidden = !name || hasRecovery;
+    hint.hidden = showingCode;
+    hint.textContent = t(name ? 'play.hintIn' : recover ? 'play.hintRecover' : needNameHint ? 'play.hintNeedName' : 'play.hintDefault');
+    hint.classList.toggle('warn', !name && needNameHint && !recover);
     last = ''; // перерисовать таблицу: подсветка «это я» могла смениться
   }
 
-  function showError(text) {
-    err.textContent = text;
-    err.hidden = !text;
+  function showError(text, el = err) {
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  async function send(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(await readError(res));
+    return res.json();
+  }
+
+  // Код показываем один раз, крупно, и не даём закрыть, пока игрок не отметит, что сохранил.
+  function showCode(value) {
+    $('code-value').textContent = value;
+    $('saved').checked = false;
+    $('done').disabled = true;
+    card.hidden = false;
+    render();
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+
+  async function run(button, fn) {
+    showError('');
+    const buttons = hello.querySelectorAll('button');
+    buttons.forEach((b) => (b.disabled = true));
+    try { await fn(); } catch (e) { showError(e.message, button === $('newcode-go') ? $('err2') : err); }
+    finally { buttons.forEach((b) => (b.disabled = false)); $('done').disabled = !$('saved').checked; }
+  }
+
+  function signedIn(me) {
+    rememberName(me.name);
+    pass.value = code.value = newpass.value = '';
+    needNameHint = false;
+    mode = 'login';
+    hasRecovery = true;
+    if (me.recovery) showCode(me.recovery); else render();
+    showBoard();
   }
 
   async function auth(kind) {
-    showError('');
     if (!input.value.trim() || !pass.value) { showError(t('play.errFields')); return; }
-    const buttons = form.querySelectorAll('button');
-    buttons.forEach((b) => (b.disabled = true));
-    try {
-      const res = await fetch('/api/auth/' + kind, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name: input.value, password: pass.value }),
-      });
-      if (!res.ok) { showError(await readError(res)); return; }
-      const me = await res.json();
-      rememberName(me.name);
-      pass.value = '';
-      needNameHint = false;
-      render();
-      showBoard();
-    } catch (e) {
-      showError(e.message);
-    } finally {
-      buttons.forEach((b) => (b.disabled = false));
-    }
+    await run(null, async () => signedIn(await send('/api/auth/' + kind, { name: input.value, password: pass.value })));
   }
 
-  form.addEventListener('submit', (event) => { event.preventDefault(); auth('login'); });
-  document.getElementById('register').addEventListener('click', () => auth('register'));
-  document.getElementById('logout').addEventListener('click', async () => {
+  form.addEventListener('submit', (event) => { event.preventDefault(); mode === 'recover' ? $('recover').click() : auth('login'); });
+  $('register').addEventListener('click', () => auth('register'));
+  $('forgot').addEventListener('click', () => { mode = 'recover'; showError(''); render(); code.focus(); });
+  $('back').addEventListener('click', () => { mode = 'login'; showError(''); render(); });
+  $('recover').addEventListener('click', () => {
+    if (!input.value.trim() || !code.value.trim() || !newpass.value) { showError(t('play.errRecover')); return; }
+    run(null, async () => signedIn(await send('/api/auth/recover', { name: input.value, code: code.value, password: newpass.value })));
+  });
+  $('logout').addEventListener('click', async () => {
     await fetch('/api/auth/logout', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: '{}' });
     rememberName('');
+    $('newcode-box').hidden = true;
+    render();
+  });
+  $('newcode').addEventListener('click', () => { $('newcode-box').hidden = false; $('curpass').focus(); });
+  $('newcode-go').addEventListener('click', () => run($('newcode-go'), async () => {
+    const r = await send('/api/auth/recovery-code', { password: $('curpass').value });
+    $('curpass').value = '';
+    $('newcode-box').hidden = true;
+    hasRecovery = true;
+    showCode(r.recovery);
+  }));
+  $('copy').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('code-value').textContent); $('copy').textContent = t('play.copied'); }
+    catch (e) { getSelection().selectAllChildren($('code-value')); }
+  });
+  $('saved').addEventListener('change', () => { $('done').disabled = !$('saved').checked; });
+  $('done').addEventListener('click', () => {
+    card.hidden = true;
+    $('code-value').textContent = ''; // код не остаётся на странице
+    $('copy').textContent = t('play.copy');
     render();
   });
 
+  async function refreshMe() {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'same-origin' });
+      if (res.ok) { const me = await res.json(); rememberName(me.name); hasRecovery = me.hasRecovery !== false; }
+      else rememberName('');
+    } catch (e) { /* нет сети — показываем то, что было */ }
+    render();
+  }
+
   initLang(() => render());
   render();
-  whoAmI().then(render); // сервер — главный: кэш в браузере мог устареть
+  refreshMe(); // сервер — главный: кэш в браузере мог устареть
   if (needNameHint && !playerName()) input.focus();
 
   // Игры открываем только после входа.
