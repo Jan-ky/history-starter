@@ -469,6 +469,8 @@ export const VISIONS = [
       skyTop: '#4f86d6', skyBottom: '#e4eef8', ground: ['#e9eef2', '#d6dde3'], grass: '#cfd8de',
       mountains: '#7a8fb5', snowPeaks: true, hills: 0.8, sun: 2.4, snow: true, mote: '#ffffff',
     },
+    // HD: площадь перед Верховным Советом из Blender (web/assets/ind): ели, киоск, машины, горы Алатау.
+    hd: { pack: 'ind', yaw: 0.12, limit: 22 },
     start: { x: 0, z: 10 },
     props: [
       { type: 'tower', x: -14, z: -14, w: 9, h: 14, color: '#dad6cc' },
@@ -478,13 +480,13 @@ export const VISIONS = [
       { type: 'tree', x: -8, z: -8, fir: true }, { type: 'tree', x: 9, z: -8, fir: true }, { type: 'tree', x: -10, z: 8, fir: true },
       { type: 'tree', x: 12, z: 6, fir: true }, { type: 'tree', x: 3, z: -9, fir: true },
       { type: 'lamp', x: -3, z: -4 }, { type: 'lamp', x: 5, z: 2 },
-      { type: 'flag', x: 6, z: -10, color: '#00a3d9', sun: true },
+      { type: 'flag', x: 6, z: -10, color: '#c8282a' }, // нынешний флаг приняли только 4 июня 1992
       { type: 'car', x: 9, z: 4, rot: 1.2, color: '#e9e4d8' },
     ],
     npcs: [
       {
         id: 'deputy', name: T('Депутат Верховного Совета', 'Жоғарғы Кеңес депутаты'), look: T('Мужчина в костюме с папкой', 'Қолында папкасы бар костюмді ер адам'),
-        x: -6.5, z: 2.5, outfit: { robe: '#2b2f3a', trim: '#e8e8e8', hat: 'bare', beard: false, hold: 'paper', coat: true },
+        x: -3.6, z: 1, outfit: { robe: '#2b2f3a', trim: '#e8e8e8', hat: 'bare', beard: false, hold: 'paper', coat: true },
         hello: T('Простите, спешу: сегодня важное заседание.', 'Кешіріңіз, асығып тұрмын: бүгін маңызды отырыс.'),
         lines: [
           { q: T('Кто вы?', 'Сіз кімсіз?'), a: T('Я депутат Верховного Совета Казахской ССР. Сегодня мы голосуем за главный закон.', 'Мен Қазақ КСР Жоғарғы Кеңесінің депутатымын. Бүгін басты заңға дауыс береміз.'), reveal: true },
@@ -494,7 +496,7 @@ export const VISIONS = [
       },
       {
         id: 'studentka', name: T('Студентка КазГУ', 'ҚазМУ студенті'), look: T('Девушка в шарфе с книгами', 'Кітап ұстаған шарфты қыз'),
-        x: -3, z: -2.5, outfit: { robe: '#7a2a3a', trim: '#e8e0cc', hat: 'scarf', hold: 'book', coat: true },
+        x: -2.6, z: -2.8, outfit: { robe: '#7a2a3a', trim: '#e8e0cc', hat: 'scarf', hold: 'book', coat: true },
         hello: T('Ты слышал новости? Все только об этом и говорят!', 'Жаңалықты естідің бе? Бәрі соны ғана айтып жүр!'),
         lines: [
           { q: T('Как тебя зовут?', 'Атың кім?'), a: T('Я студентка КазГУ, учусь на историческом.', 'Мен ҚазМУ-дың тарих факультетінің студентімін.'), reveal: true },
@@ -503,7 +505,7 @@ export const VISIONS = [
       },
       {
         id: 'journalist', name: T('Журналист', 'Журналист'), look: T('Человек с фотоаппаратом', 'Фотоаппараты бар адам'),
-        x: -8, z: -3.5, outfit: { robe: '#4a3a2a', trim: '#2a2a2a', hat: 'furcap', beard: '#2a1d14', coat: true },
+        x: -4.8, z: -3.2, outfit: { robe: '#4a3a2a', trim: '#2a2a2a', hat: 'furcap', beard: '#2a1d14', coat: true },
         hello: T('Улыбнитесь! Этот кадр попадёт в историю.', 'Күліңізші! Бұл кадр тарихқа енеді.'),
         lines: [
           { q: T('Кто вы?', 'Сіз кімсіз?'), a: T('Журналист. Пишу о том, как распадается Союз.', 'Журналистпін. Одақтың қалай ыдырап жатқанын жазып жүрмін.'), reveal: true },
@@ -512,7 +514,7 @@ export const VISIONS = [
       },
       {
         id: 'ata', name: T('Ата в орденах', 'Орденді ата'), look: T('Старик с медалями на груди', 'Кеудесінде медальдары бар қарт'),
-        x: -1.5, z: -6.5, outfit: { robe: '#3a3f4a', trim: '#d9b24a', hat: 'tymak', hatTop: '#3a3f4a', beard: '#f0f0f0', coat: true },
+        x: -0.4, z: -5.5, outfit: { robe: '#3a3f4a', trim: '#d9b24a', hat: 'tymak', hatTop: '#3a3f4a', beard: '#f0f0f0', coat: true },
         hello: T('Дожил я до этого дня, балам…', 'Осы күнге жеттім-ау, балам…'),
         lines: [
           { q: T('Кто вы, ата?', 'Сіз кімсіз, ата?'), a: T('Фронтовик. Воевал от Москвы до Берлина. Многое видел, а такого — никогда.', 'Майдангермін. Мәскеуден Берлинге дейін соғыстым. Көп нәрсе көрдім, бірақ мұндайды көрмеппін.'), reveal: true },

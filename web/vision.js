@@ -5,8 +5,8 @@
 //  2. Машина времени: шкала всех событий Казахстана (с сервера, /api/vision/events).
 //     Можно перенестись в любой год: мир меняется по эпохе, шежіреші рассказывает о событии.
 import * as THREE from 'three';
-import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=17';
-import { loadPack, addPack, animatePerson } from './vision-hd.js?v=6';
+import { VISIONS, UI, ERAS, eraOf } from './vision-data.js?v=18';
+import { loadPack, addPack, animatePerson } from './vision-hd.js?v=7';
 
 requireName(); // из app.js: без имени — в меню игр
 
@@ -1399,7 +1399,7 @@ function travel(cfg, after) {
     state.mode = 'play';
     // в HD-сцене фиолетовую дымку снимаем совсем: она гасит настоящее небо
     requestAnimationFrame(() => { canvas.classList.remove('dream'); haze.className = c.hdPack ? '' : 'soft'; });
-    setTimeout(() => toast(t(!c.hdPack ? 'peopleLeft' : c.hd.pack === 'alash' ? 'peopleSquare' : 'peopleAhead')), 1800);
+    setTimeout(() => toast(t(!c.hdPack ? 'peopleLeft' : ['alash', 'ind'].includes(c.hd.pack) ? 'peopleSquare' : 'peopleAhead')), 1800);
   });
 }
 

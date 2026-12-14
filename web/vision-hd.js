@@ -46,6 +46,14 @@ const PACKS = {
     grass: [0.5, 0.45, 0.32], tint: [0.95, 0.9, 0.82], ground: [0.85, 0.8, 0.74], snow: 1,
     posts: [-22, -11, 0, 11, 22].map((x) => [x, -24.5]),
   },
+  // Алма-Ата, декабрь 1991: ясное зимнее утро, площадь перед Верховным Советом, за ним горы.
+  ind: {
+    files: { aul: ['ind/aul.glb', 1269], cast: ['ind/cast.glb', 2005], sky: ['ind/sky_1k.hdr', 362], bg: ['ind/sky_2k.jpg', 59], ...GROUND },
+    sun: { dir: [0.75, 0.42, 0.55], color: [1, 0.92, 0.8], power: 2.2 },
+    env: 0.85, bg: 1.05, fog: [[0.56, 0.68, 0.84], 70, 520],
+    grass: [0.5, 0.45, 0.32], tint: [0.95, 0.9, 0.82], ground: [0.85, 0.8, 0.74], snow: 1, flakes: false,
+    posts: [[6.5, -10.5]], // флагшток перед зданием
+  },
 };
 const VERSION = 1;
 const packs = new Map();
@@ -112,6 +120,7 @@ function prepare(pk) {
       o.castShadow = false;
     }
     if (/^(far_|valley|rivers)/.test(o.name)) { o.castShadow = false; o.receiveShadow = false; }
+    if (o.name.startsWith('carpet_plaza')) { o.castShadow = false; if (m.map) m.map.anisotropy = 8; } // плиты под ногами: не смазывать под углом
   });
   // Препятствия: юрты, костёр, казан, коновязь — по их размерам.
   for (const o of pk.aul.children) {
@@ -343,7 +352,7 @@ export function addPack(pk, { world, scene, renderer, mobile }) {
     fire.position.copy(pk.firePos).add(new THREE.Vector3(0, 0.5, 0));
     world.add(fire);
   }
-  const snow = cfg.snow ? snowfall(mobile ? 700 : 1600) : null;
+  const snow = cfg.snow && cfg.flakes !== false ? snowfall(mobile ? 700 : 1600) : null;
   if (snow) world.add(snow);
 
   // Каждый кадр: тень ходит за игроком, трава качается, огонь дрожит.
