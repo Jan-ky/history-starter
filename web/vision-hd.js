@@ -9,23 +9,39 @@ const draco = new DRACOLoader().setDecoderPath('https://cdn.jsdelivr.net/npm/thr
 const gltf = new GLTFLoader().setDRACOLoader(draco);
 const texLoader = new THREE.TextureLoader();
 
-// Размеры файлов — только для полосы загрузки (не у всех загрузчиков есть свой прогресс).
-const FILES = {
-  aul: ['aul.glb', 1907], cast: ['cast.glb', 3310], sky: ['sky_1k.hdr', 412], bg: ['sky_2k.jpg', 438],
-  grass: ['grass_ground_Diffuse.jpg', 238], grassN: ['grass_ground_nor_gl.jpg', 412],
-  dirt: ['forest_ground_04_Diffuse.jpg', 379], dirtN: ['forest_ground_04_nor_gl.jpg', 417],
+// Сцены: файлы (путь от /assets/ и размер в КБ — только для полосы загрузки) и свет каждой сцены.
+// Текстуры земли общие: браузер берёт их из кэша, если первое видение уже открывали.
+const GROUND = {
+  grass: ['khanate/grass_ground_Diffuse.jpg', 238], grassN: ['khanate/grass_ground_nor_gl.jpg', 412],
+  dirt: ['khanate/forest_ground_04_Diffuse.jpg', 379], dirtN: ['khanate/forest_ground_04_nor_gl.jpg', 417],
+};
+const PACKS = {
+  // Аул Керея и Жанибека: утро, солнце высоко слева-сзади.
+  khanate: {
+    files: { aul: ['khanate/aul.glb', 1907], cast: ['khanate/cast.glb', 3310], sky: ['khanate/sky_1k.hdr', 412], bg: ['khanate/sky_2k.jpg', 438], ...GROUND },
+    sun: { dir: [-0.47, 0.574, 0.671], color: [1, 0.93, 0.82], power: 2.6 },
+    env: 0.85, bg: 1.2, fog: [[0.62, 0.6, 0.6], 40, 170],
+    grass: [0.56, 0.55, 0.36], tint: [0.85, 0.95, 0.75], ground: [1, 1, 1],
+  },
+  // Холм Ордабасы: вечер, низкое солнце за спиной у того, кто поднимается на холм; внизу долина и реки.
+  ordabasy: {
+    files: { aul: ['ordabasy/aul.glb', 2028], cast: ['ordabasy/cast.glb', 2544], sky: ['ordabasy/sky_1k.hdr', 320], bg: ['ordabasy/sky_2k.jpg', 294], ...GROUND },
+    sun: { dir: [0.784, 0.242, 0.571], color: [1, 0.8, 0.6], power: 3.0 },
+    env: 0.8, bg: 1.15, fog: [[0.66, 0.66, 0.66], 70, 420],
+    grass: [0.66, 0.58, 0.36], tint: [1.0, 0.92, 0.7], ground: [1.06, 0.98, 0.82],
+  },
 };
 const VERSION = 1;
 const packs = new Map();
 
 export function loadPack(name, onProgress) {
   if (packs.has(name)) return packs.get(name);
-  const base = `/assets/${name}/`, done = {};
+  const cfg = PACKS[name], FILES = cfg.files, done = {};
   const total = Object.values(FILES).reduce((s, f) => s + f[1], 0);
   const report = () => onProgress?.(Object.values(done).reduce((s, x) => s + x, 0) / total);
   const track = (k) => (e) => { if (e.total) { done[k] = (e.loaded / e.total) * FILES[k][1]; report(); } };
   const finish = (k) => (x) => { done[k] = FILES[k][1]; report(); return x; };
-  const url = (k) => `${base}${FILES[k][0]}?v=${VERSION}`;
+  const url = (k) => `/assets/${FILES[k][0]}?v=${VERSION}`;
   const tex = (k, srgb) => texLoader.loadAsync(url(k)).then((t) => {
     t.wrapS = t.wrapT = THREE.RepeatWrapping;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
@@ -36,7 +52,7 @@ export function loadPack(name, onProgress) {
     gltf.loadAsync(url('cast'), track('cast')).then(finish('cast')),
     new RGBELoader().loadAsync(url('sky'), track('sky')).then(finish('sky')),
     tex('bg', true), tex('grass', true), tex('grassN'), tex('dirt', true), tex('dirtN'),
-  ]).then(([aul, cast, sky, bg, grass, grassN, dirt, dirtN]) => prepare({ aul: aul.scene, cast: cast.scene, sky, bg, grass, grassN, dirt, dirtN }));
+  ]).then(([aul, cast, sky, bg, grass, grassN, dirt, dirtN]) => prepare({ cfg, aul: aul.scene, cast: cast.scene, sky, bg, grass, grassN, dirt, dirtN }));
   p.catch(() => packs.delete(name)); // при ошибке сети — попробовать снова в следующий раз
   packs.set(name, p);
   return p;
@@ -59,20 +75,31 @@ function prepare(pk) {
     m.vertexColors = false;
     o.receiveShadow = true;
     o.castShadow = true;
-    if (o.name.startsWith('terrain')) {
-      o.material = terrainMaterial(pk);
+    if (o.name.startsWith('terrain') || o.name === 'valley') {
+      pk.groundMat ??= terrainMaterial(pk);
+      o.material = pk.groundMat;
       o.castShadow = false;
-      pk.terrain = o;
+      if (o.name.startsWith('terrain')) pk.terrain = o;
     } else if (m.name === 'grass_cards') {
       Object.assign(m, { transparent: false, alphaTest: 0.5, side: THREE.DoubleSide, depthWrite: true, roughness: 0.85 });
-      m.color.setRGB(0.56, 0.55, 0.36); // сухая степная трава: без подкраски текстура в браузере выходит белёсой
+      m.color.setRGB(...pk.cfg.grass); // сухая степная трава: без подкраски текстура в браузере выходит белёсой
       grassWind(m, time);
       o.castShadow = false;
+    } else if (m.name === 'water') {
+      Object.assign(m, { roughness: 0.08, metalness: 0 });
+      o.castShadow = false;
+    } else if (/^flag/.test(m.name)) {
+      m.side = THREE.DoubleSide;
+      flagWind(m, time);
+    } else if (m.transparent || m.alphaMode === 'BLEND' || /hair/.test(m.name)) {
+      Object.assign(m, { transparent: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true });
+      o.castShadow = false;
     }
+    if (/^(far_|valley|rivers)/.test(o.name)) { o.castShadow = false; o.receiveShadow = false; }
   });
   // Препятствия: юрты, костёр, казан, коновязь — по их размерам.
   for (const o of pk.aul.children) {
-    if (/terrain|grass/.test(o.name)) continue;
+    if (/terrain|grass|valley|rivers|far_|carpet|_flag|_tail/.test(o.name)) continue; // по ним ходят или они далеко
     const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
     const long = Math.max(s.x, s.z), short = Math.min(s.x, s.z);
     if (long > short * 2) { // вытянутое: цепочка кругов
@@ -108,6 +135,7 @@ function prepare(pk) {
       o.frustumCulled = false; // кости двигают сетку, а рамка считается по позе покоя
       const m = o.material;
       m.vertexColors = false;
+      if (/^flag/.test(m.name)) { m.side = THREE.DoubleSide; flagWind(m, time); }
       if (m.transparent || m.alphaMode === 'BLEND' || /hair|fur_fringe|uki/.test(m.name)) {
         Object.assign(m, { transparent: false, alphaTest: 0.4, side: THREE.DoubleSide, depthWrite: true });
         o.castShadow = false;
@@ -131,16 +159,18 @@ function terrainMaterial(pk) {
     s.uniforms.dirtMap = { value: pk.dirt };
     s.uniforms.dirtNormal = { value: pk.dirtN };
     s.uniforms.dirtScale = { value: 28.6 / 36 };
+    s.uniforms.groundTint = { value: new THREE.Vector3(...pk.cfg.tint) };
+    s.uniforms.groundMul = { value: new THREE.Vector3(...pk.cfg.ground) };
     s.vertexShader = s.vertexShader
       .replace('#include <common>', '#include <common>\nattribute vec3 color;\nvarying vec2 vMask;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = color.rg;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D dirtMap;\nuniform sampler2D dirtNormal;\nuniform float dirtScale;\nvarying vec2 vMask;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D dirtMap;\nuniform sampler2D dirtNormal;\nuniform float dirtScale;\nuniform vec3 groundTint;\nuniform vec3 groundMul;\nvarying vec2 vMask;')
       .replace('#include <map_fragment>', `
         vec4 grassC = texture2D(map, vMapUv);
         vec4 dirtC = texture2D(dirtMap, vMapUv * dirtScale);
         vec4 groundC = mix(grassC, dirtC, vMask.x);
-        groundC.rgb *= mix(vec3(1.0), vec3(0.85, 0.95, 0.75), vMask.y);
+        groundC.rgb *= mix(vec3(1.0), groundTint, vMask.y) * groundMul;
         diffuseColor *= groundC;`)
       .replace('#include <normal_fragment_maps>', `
         vec3 nGrass = texture2D(normalMap, vNormalMapUv).xyz;
@@ -169,6 +199,19 @@ function grassWind(m, time) {
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', '#include <common>\nvarying float vBlade;')
       .replace('#include <map_fragment>', '#include <map_fragment>\ndiffuseColor.rgb *= mix(0.45, 1.0, smoothstep(0.0, 0.6, vBlade));');
+  };
+}
+
+// Полотнище флага и вымпела полощется: у древка (uv.x = 0) стоит, к свободному краю волна сильнее.
+function flagWind(m, time) {
+  m.onBeforeCompile = (s) => {
+    s.uniforms.uTime = time;
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float free = uv.x;
+        transformed.z += sin(uTime * 4.2 - uv.x * 7.0 + position.y * 2.0) * 0.09 * free;
+        transformed.y += sin(uTime * 3.1 - uv.x * 5.0) * 0.025 * free;`);
   };
 }
 
@@ -203,16 +246,17 @@ export function addPack(pk, { world, scene, renderer, mobile }) {
     pm.dispose();
   }
   scene.environment = envCache.get(pk);
-  scene.environmentIntensity = 0.85;
+  const cfg = pk.cfg;
+  scene.environmentIntensity = cfg.env;
   scene.background = pk.bg;
-  scene.backgroundIntensity = 1.2;
+  scene.backgroundIntensity = cfg.bg;
   scene.backgroundRotation.set(0, 0, 0);
-  scene.fog = new THREE.Fog(new THREE.Color(0.62, 0.6, 0.6), 40, 170);
+  scene.fog = new THREE.Fog(new THREE.Color(...cfg.fog[0]), cfg.fog[1], cfg.fog[2]);
   world.add(pk.aul);
 
-  // Солнце — то же, что в Blender: высота ~35°, слева-сзади от аула.
-  const sun = new THREE.DirectionalLight(new THREE.Color(1, 0.93, 0.82), 2.6);
-  const sunDir = new THREE.Vector3(-0.47, 0.574, 0.671).normalize();
+  // Солнце — то же, что в Blender и на небе этой сцены.
+  const sun = new THREE.DirectionalLight(new THREE.Color(...cfg.sun.color), cfg.sun.power);
+  const sunDir = new THREE.Vector3(...cfg.sun.dir).normalize();
   sun.castShadow = true;
   const size = mobile ? 16 : 24;
   sun.shadow.mapSize.set(mobile ? 1024 : 2048, mobile ? 1024 : 2048);
