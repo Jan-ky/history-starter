@@ -38,6 +38,14 @@ const PACKS = {
     posts: [-22, -11, 0, 11, 22].map((x) => [x, -20]), // телеграфные столбы
     grass: [0.5, 0.45, 0.32], tint: [0.95, 0.88, 0.72], ground: [0.96, 0.92, 0.82], snow: 1,
   },
+  // Оренбург, декабрь 1917: заснеженная площадь между домами, снег идёт.
+  alash: {
+    files: { aul: ['alash/aul.glb', 474], cast: ['alash/cast.glb', 2483], sky: ['alash/sky_1k.hdr', 170], bg: ['alash/sky_2k.jpg', 64], ...GROUND },
+    sun: { dir: [-0.401, 0.743, 0.535], color: [0.85, 0.89, 1.0], power: 1.0 },
+    env: 1.0, bg: 1.0, fog: [[0.45, 0.48, 0.53], 30, 190],
+    grass: [0.5, 0.45, 0.32], tint: [0.95, 0.9, 0.82], ground: [0.85, 0.8, 0.74], snow: 1,
+    posts: [-22, -11, 0, 11, 22].map((x) => [x, -24.5]),
+  },
 };
 const VERSION = 1;
 const packs = new Map();
@@ -107,7 +115,8 @@ function prepare(pk) {
   });
   // Препятствия: юрты, костёр, казан, коновязь — по их размерам.
   for (const o of pk.aul.children) {
-    if (/terrain|grass|valley|rivers|far_|carpet|_flag|_tail|telegraph|board_paper/.test(o.name)) continue; // по ним ходят или они далеко
+    if (/terrain|grass|valley|rivers|far_|carpet|drifts|_flag|_tail|telegraph|board_paper/.test(o.name)) continue; // по ним ходят или они далеко
+    if (o.userData.hw) { wallCircles(o, obstacles); continue; } // дом: стены, а не один большой круг
     const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
     const long = Math.max(s.x, s.z), short = Math.min(s.x, s.z);
     if (long > short * 2) { // вытянутое: цепочка кругов
@@ -158,6 +167,21 @@ function prepare(pk) {
   return pk;
 }
 
+// Препятствия вдоль стен дома: половины ширины и глубины записаны в модели.
+function wallCircles(house, out) {
+  house.updateWorldMatrix(true, false);
+  const { hw, hd } = house.userData, v = new THREE.Vector3();
+  const corners = [[-hw, -hd], [hw, -hd], [hw, hd], [-hw, hd]];
+  for (let i = 0; i < 4; i++) {
+    const [ax, az] = corners[i], [bx, bz] = corners[(i + 1) % 4];
+    const n = Math.ceil(Math.hypot(bx - ax, bz - az) / 0.6);
+    for (let k = 0; k < n; k++) {
+      v.set(ax + ((bx - ax) * k) / n, 0, az + ((bz - az) * k) / n).applyMatrix4(house.matrixWorld);
+      out.push({ x: v.x, z: v.z, r: 0.45 });
+    }
+  }
+}
+
 // Земля: трава и вытоптанная земля смешиваются по маске (красный канал цвета вершин),
 // зелёный канал чуть меняет оттенок — как в Blender.
 function terrainMaterial(pk) {
@@ -183,7 +207,7 @@ function terrainMaterial(pk) {
         groundC.rgb *= mix(vec3(1.0), groundTint, vMask.y) * groundMul;
         // снег лежит пятнами (синий канал маски); крупинки травы и камней чуть проступают
         float snow = snowAmount * smoothstep(0.08, 0.75, vMask.z - grassC.g * 0.25);
-        groundC.rgb = mix(groundC.rgb, vec3(0.62, 0.65, 0.7), snow);
+        groundC.rgb = mix(groundC.rgb, vec3(0.62, 0.65, 0.7) * (0.9 + grassC.g * 0.45), snow);
         diffuseColor *= groundC;`)
       .replace('#include <normal_fragment_maps>', `
         vec3 nGrass = texture2D(normalMap, vNormalMapUv).xyz;
