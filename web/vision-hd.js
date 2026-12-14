@@ -30,6 +30,14 @@ const PACKS = {
     env: 0.8, bg: 1.15, fog: [[0.66, 0.66, 0.66], 70, 420],
     grass: [0.66, 0.58, 0.36], tint: [1.0, 0.92, 0.7], ground: [1.06, 0.98, 0.82],
   },
+  // Торгай, 1916: пасмурная осенняя степь, первый снег пятнами и хлопья в воздухе.
+  torgai: {
+    files: { aul: ['torgai/aul.glb', 1928], cast: ['torgai/cast.glb', 2602], sky: ['torgai/sky_1k.hdr', 375], bg: ['torgai/sky_2k.jpg', 312], ...GROUND },
+    sun: { dir: [-0.401, 0.743, 0.535], color: [0.86, 0.9, 1.0], power: 1.1 },
+    env: 1.05, bg: 1.0, fog: [[0.58, 0.6, 0.64], 30, 230],
+    posts: [-22, -11, 0, 11, 22].map((x) => [x, -20]), // телеграфные столбы
+    grass: [0.5, 0.45, 0.32], tint: [0.95, 0.88, 0.72], ground: [0.96, 0.92, 0.82], snow: 1,
+  },
 };
 const VERSION = 1;
 const packs = new Map();
@@ -99,7 +107,7 @@ function prepare(pk) {
   });
   // Препятствия: юрты, костёр, казан, коновязь — по их размерам.
   for (const o of pk.aul.children) {
-    if (/terrain|grass|valley|rivers|far_|carpet|_flag|_tail/.test(o.name)) continue; // по ним ходят или они далеко
+    if (/terrain|grass|valley|rivers|far_|carpet|_flag|_tail|telegraph|board_paper/.test(o.name)) continue; // по ним ходят или они далеко
     const b = new THREE.Box3().setFromObject(o), c = b.getCenter(new THREE.Vector3()), s = b.getSize(new THREE.Vector3());
     const long = Math.max(s.x, s.z), short = Math.min(s.x, s.z);
     if (long > short * 2) { // вытянутое: цепочка кругов
@@ -110,6 +118,7 @@ function prepare(pk) {
       }
     } else obstacles.push({ x: c.x, z: c.z, r: long / 2 - (/yurt/.test(o.name) ? 0.15 : -0.05) });
   }
+  obstacles.push(...(pk.cfg.posts || []).map(([x, z]) => ({ x, z, r: 0.16 })));
   pk.obstacles = obstacles;
   pk.heightAt = heightField(pk.terrain);
 
@@ -161,16 +170,20 @@ function terrainMaterial(pk) {
     s.uniforms.dirtScale = { value: 28.6 / 36 };
     s.uniforms.groundTint = { value: new THREE.Vector3(...pk.cfg.tint) };
     s.uniforms.groundMul = { value: new THREE.Vector3(...pk.cfg.ground) };
+    s.uniforms.snowAmount = { value: pk.cfg.snow || 0 };
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute vec3 color;\nvarying vec2 vMask;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = color.rg;');
+      .replace('#include <common>', '#include <common>\nattribute vec3 color;\nvarying vec3 vMask;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMask = color.rgb;');
     s.fragmentShader = s.fragmentShader
-      .replace('#include <common>', '#include <common>\nuniform sampler2D dirtMap;\nuniform sampler2D dirtNormal;\nuniform float dirtScale;\nuniform vec3 groundTint;\nuniform vec3 groundMul;\nvarying vec2 vMask;')
+      .replace('#include <common>', '#include <common>\nuniform sampler2D dirtMap;\nuniform sampler2D dirtNormal;\nuniform float dirtScale;\nuniform vec3 groundTint;\nuniform vec3 groundMul;\nuniform float snowAmount;\nvarying vec3 vMask;')
       .replace('#include <map_fragment>', `
         vec4 grassC = texture2D(map, vMapUv);
         vec4 dirtC = texture2D(dirtMap, vMapUv * dirtScale);
         vec4 groundC = mix(grassC, dirtC, vMask.x);
         groundC.rgb *= mix(vec3(1.0), groundTint, vMask.y) * groundMul;
+        // снег лежит пятнами (синий канал маски); крупинки травы и камней чуть проступают
+        float snow = snowAmount * smoothstep(0.08, 0.75, vMask.z - grassC.g * 0.25);
+        groundC.rgb = mix(groundC.rgb, vec3(0.62, 0.65, 0.7), snow);
         diffuseColor *= groundC;`)
       .replace('#include <normal_fragment_maps>', `
         vec3 nGrass = texture2D(normalMap, vNormalMapUv).xyz;
@@ -213,6 +226,41 @@ function flagWind(m, time) {
         transformed.z += sin(uTime * 4.2 - uv.x * 7.0 + position.y * 2.0) * 0.09 * free;
         transformed.y += sin(uTime * 3.1 - uv.x * 5.0) * 0.025 * free;`);
   };
+}
+
+// Падающий снег: хлопья в коробке вокруг ученика, движение считает видеокарта.
+function snowfall(count) {
+  const BOX = 26, HIGH = 9;
+  const pos = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) pos.set([(Math.random() - 0.5) * BOX, Math.random() * HIGH, (Math.random() - 0.5) * BOX], i * 3);
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const time = { value: 0 };
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uTime: time },
+    transparent: true,
+    depthWrite: false,
+    vertexShader: `uniform float uTime; varying float vFade;
+      void main() {
+        vec3 p = position;
+        p.y = mod(position.y - uTime * 0.55, ${HIGH}.0);
+        p.x += sin(uTime * 0.8 + position.z) * 0.35;
+        p.z += cos(uTime * 0.6 + position.x) * 0.25;
+        vec4 mv = modelViewMatrix * vec4(p, 1.0);
+        gl_PointSize = min(9.0, 40.0 / -mv.z);
+        vFade = smoothstep(0.6, 2.5, -mv.z);
+        gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `varying float vFade;
+      void main() {
+        float a = smoothstep(0.5, 0.1, length(gl_PointCoord - 0.5));
+        gl_FragColor = vec4(vec3(0.93, 0.95, 1.0), a * 0.75 * vFade);
+      }`,
+  });
+  const points = new THREE.Points(g, m);
+  points.frustumCulled = false;
+  points.userData.time = time;
+  return points;
 }
 
 // Высота земли в любой точке: сетка из вершин рельефа и билинейная интерполяция.
@@ -271,6 +319,9 @@ export function addPack(pk, { world, scene, renderer, mobile }) {
     fire.position.copy(pk.firePos).add(new THREE.Vector3(0, 0.5, 0));
     world.add(fire);
   }
+  const snow = cfg.snow ? snowfall(mobile ? 700 : 1600) : null;
+  if (snow) world.add(snow);
+
   // Каждый кадр: тень ходит за игроком, трава качается, огонь дрожит.
   const tick = (time, playerPos) => {
     pk.time.value = time;
@@ -280,6 +331,7 @@ export function addPack(pk, { world, scene, renderer, mobile }) {
     sun.target.position.set(cx, 0, cz);
     sun.position.copy(sunDir).multiplyScalar(60).add(sun.target.position);
     if (fire) fire.intensity = 5 + Math.sin(time * 13) * 0.6 + Math.sin(time * 7.3) * 0.8;
+    if (snow) { snow.userData.time.value = time; snow.position.set(playerPos.x, 0, playerPos.z); }
   };
   return { heightAt: pk.heightAt, obstacles: pk.obstacles, people: pk.people, ground: pk.terrain, tick };
 }
